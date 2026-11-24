@@ -530,7 +530,7 @@ section.
 ## 5. Bring-up tests, in order
 
 Each test has an expected line. Write the measured result into the spec sheet
-(`.claude/skills/robot-deliverables/assets/spec-sheet-group2.md`).
+(`.claude/skills/lidar-deliverables/assets/spec-sheet-group2.md`).
 
 **T0: board and clock (nothing wired).** Expected after reset:
 ```
