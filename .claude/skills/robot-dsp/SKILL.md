@@ -1,82 +1,98 @@
 ---
 name: robot-dsp
-description: Group 2's Digital Signal Processing part of the room-mapping robot (spec Section 6, DSP-1..5 and DSP-L) — the angle turned between two lidar scans from the normalized circular cross-correlation (means removed) of the scans before and after a turn, analysed in Python and computed on the F446 in float within ±30° of ODOM's turn, sent as turn and corr in SCAN_END. Covers recording protractor scan pairs (10-90° each way, plus no turn), the sign convention, zero-reading handling, secondary peaks in symmetric rooms, matching NumPy (turn equal, corr within 0.001), protractor and ODOM comparisons, the corrected heading hc (OPT-7), and the DSP report. Bundled scan_xcorr.py computes and plots the correlation for a pair or a whole recording. Use this skill whenever the user works on the turn angle, cross-correlation, SCAN_END turn/corr, DSP-L recordings, F446-vs-NumPy checks, or the DSP section of the report or slides — even if they only say "how do we get the angle turned" or "the turn is off".
+description: The Digital Signal Processing part of the room-mapping robot (spec Section 6). Covers the drive's wheel-speed decimation filter, 1000 Hz to the PID rate with the stopband at or below 50 Hz (DSP-D); the lidar's turn angle from the normalized circular cross-correlation of scans before and after a turn (DSP-L); and the power node's voltage decimation to 10 Hz with battery-state hysteresis (DSP-P). Each group records from the board, states a spec, designs in SciPy, runs in float on the board, matches lfilter/NumPy within tolerance, and reports. Scripts design FIR/IIR decimators with C coefficients, compare a board log against lfilter, compute the cross-correlation turn, and plot spectra with aliased lines marked. Use this skill for filter design, lfilter/sosfilt, decimation, aliasing, spectra, cross-correlation, "my board output doesn't match Python", OPT-6/7/8, or the DSP section of the report — even if the user only says "the speed is noisy" or "how do I get the angle turned". For group 2's lidar work, lidar-dsp has the detailed DSP-L procedure.
 ---
 
-# DSP part for group 2: the angle turned (DSP-L)
+# DSP part (spec Section 6)
 
-The robot turns in place about the lidar's axis. The F446 compares the scan after the turn with the scan
-before it and finds the rotation that lines them up best. That is the angle turned, measured
-independently of the wheel encoders, and the robot reports it beside ODOM's (DSP-L-4). Graded on
-specification and design, real-time on the board matching Python, analysis "right and read rightly", and
-effect on the robot shown in numbers (Table 21).
+Each group processes one signal that its subsystem depends on, and the robot uses the output. Graded on
+specification and design, real-time on the board matching Python, analysis, and effect on the
+robot "shown in numbers" (Table 21).
 
-## Requirements
+| Group | Signal | Processing | Used for | Tolerance |
+|---|---|---|---|---|
+| 1 Drive | each wheel's encoder count every 1 ms | low-pass + decimation 1000 Hz -> PID rate (100 Hz) | the speed the PID holds | lfilter within 0.01 mm/s |
+| 2 Lidar | each scan: 360 distances | circular cross-correlation of the scans before and after a turn | the angle turned, against the encoders' | turn = NumPy's; corr within 0.001 |
+| 3 Power | pack voltage and 5 V rail | low-pass + decimation to 10 Hz | POWER and the battery state | lfilter within 1 mV |
 
-| ID | What |
-|---|---|
-| DSP-1 | Record the signal from the board at a stated rate (here: whole scans, e.g. one per SCAN_CMD or per revolution at 5 Hz); analyze in Python |
-| DSP-2 | Real-time steps on the board as data arrives, in **float**, in the task that uses the output (the scan thread); the rest in Python. The report says which is which |
-| DSP-3 | Start from a stated specification. For DSP-L: search range (+/-30 deg around ODOM), angular resolution (1 deg, the scan's), accuracy target (3 deg vs protractor), the corr threshold you trust, the zero-reading rule, and the time allowed (the computation must finish before SCAN_END is due) |
-| DSP-4 | F446 output = NumPy's on the same recorded scans: **turn equal, corr within 0.001** |
-| DSP-5 | Report: recordings, plots, spec, design, comparison, effect on the robot, F446 + Python code, theory |
-| DSP-L-1 | Scan pairs before/after a turn of one angle between 10 and 90 deg, **each way**, measured on a protractor, plus one pair with no turn |
-| DSP-L-2 | Python: normalized circular cross-correlation coefficient, means removed, at every shift: plotted with the peak, its height and any other peaks |
-| DSP-L-3 | F446 computes it after each scan within 30 deg of ODOM's turn and sends turn and corr in SCAN_END. The handling of readings of 0 is stated |
-| DSP-L-4 | Turn within 3 deg of the protractor; on the robot each turn reported beside ODOM's |
-| OPT-7 | Corrected heading hc, kept on the F446 from measured turns whose corr passes a stated threshold, sent in SCAN_END bytes 5-6 |
+## The workflow every group follows (DSP-1..5)
 
-## The definition (put it in the report exactly like this)
+1. **Record** the raw signal from the board at a stated sample rate (DSP-1). Log one line per sample
+   with a sequence number (`seq,x`) over USB serial and capture it with Python. Gaps in seq mean lost lines.
+2. **Analyze** in Python: time plot, averaged spectrum (`scripts/spectrum.py`), and find what must be removed.
+3. **Specify** before designing (DSP-3): band kept, band removed and by how much (dB), and the delay the
+   robot accepts. Justify the delay from the use: a PID loses phase margin with delay, while a battery state can wait.
+4. **Design** in SciPy (`scripts/design_decimator.py`). It prints the achieved attenuation and delay and the
+   C coefficient arrays, and writes `coef.json`.
+5. **Run on the board** in float, sample by sample, in the task that uses the output (DSP-2). C
+   templates are in `references/board_filters.md`. Say in the report which steps run on the board and which in Python.
+6. **Prove the match** (DSP-4): log the filter's exact input *and* its output on the board in the same run,
+   then run `scripts/compare_board.py`, which applies lfilter to the same input and reports the max error against the tolerance.
+7. **Show the effect** on the robot in numbers: for example the spread of the speed the PID sees, or of the
+   pack reading, before and after; the step response; or how many times the battery state flickered on a load step.
+8. **Report** (DSP-5): for each step, the recordings, plots, specification, design, comparison and effect,
+   with the board and Python code, and the theory that explains each result.
 
-With `a` = scan before and `b` = scan after (reading i at i deg CCW from the robot front), a turn of t
-degrees CCW moves every wall to a **lower** index: `b[j] ~ a[(j + t) mod 360]`. Then
+## Group 1: wheel speed (DSP-D)
+
+- DSP-D-1: at least 10 s of one wheel's **1 ms count differences** at 200 mm/s, beside the speed the 10 ms count gives.
+- Why filter: at 1 ms a wheel advances only a few counts, so the raw speed jumps in large quantized
+  steps (one count per ms is worth `mm_per_count x 1000` mm/s). The 10 ms count the PID would otherwise use is a
+  10-point moving average: its response is `|sin(10 pi f/fs) / (10 sin(pi f/fs))|`, first null at 100 Hz, with
+  sidelobes only ~13 dB down. OPT-6 asks you to plot that.
+- DSP-D-2: decimate 1000 Hz -> 100 Hz with the **stopband edge <= 50 Hz** (the new Nyquist), a stated attenuation
+  and a stated delay. The trade-off to discuss:
+  - linear-phase FIR: delay (N-1)/2 samples. For example 51 taps = 25 ms = 2.5 PID periods. Exact match with lfilter, and the
+    output can be computed only every 10th sample (cheaper, a CAO point).
+  - IIR (Butterworth/Chebyshev II, 2nd-4th order): fewer multiplies per sample, but a nonlinear phase. It updates every sample
+    and must run as second-order sections in float. Its delay is not automatically lower: for 10 Hz kept and 40 dB at 50 Hz,
+    a 4th-order Chebyshev II delays ~21 ms at DC versus ~28 ms for the Kaiser FIR, and more near 10 Hz.
+    Compare the numbers `design_decimator.py` prints. Relaxing the passband or the attenuation is what buys delay.
+- DSP-D-3: runs on the drive ESP32, feeds the PID, and matches lfilter within 0.01 mm/s.
+  Feed the filter mm/s (`delta_count x mm_per_count x 1000`), and log that exact float.
+- OPT-6: an averaged spectrum of the raw record, with the motor-shaft, encoder-pulse and count-rate lines marked where
+  they **fold** (`spectrum.py --mark`).
+
+## Group 2: angle turned (DSP-L)
+
+- DSP-L-1: scan pairs before and after a turn of one angle between 10 and 90 deg, **each way**, measured on a protractor,
+  plus one pair with no turn.
+- DSP-L-2: in Python, the normalized circular cross-correlation coefficient, means removed, at every shift.
+  Plot it with the peak, its height and any other peaks (`scripts/scan_xcorr.py --plot`).
+- Definition used by the script (state yours the same way in the report). With `a` = before and `b` = after,
+  the turn t (deg CCW) satisfies `b[j] ~ a[(j + t) mod 360]`, and
+  `r(t) = sum_j (a[(j+t)%360] - mean_a)(b[j] - mean_b) / sqrt(sum (a-mean_a)^2 * sum (b-mean_b)^2)`.
+  Turn = the t with the largest r. A CCW turn by theta shifts every wall to a *lower* reading index, which is why it is `j + t`.
+- **Zeros (state the handling, DSP-L-3):** the script's default `fill` replaces each scan's invalid readings with that
+  scan's mean of valid readings before removing the mean, so they contribute nothing. `mask` computes the
+  coefficient over valid pairs only, at each shift. The F446 must use the same rule as the Python reference.
+- DSP-L-3: the F446 searches only within **+/-30 deg of ODOM's turn** (the heading change between the two SCAN_CMDs),
+  sends turn (int16 deg) and corr (x 10000) in SCAN_END, turn equal to NumPy's, corr within 0.001. A rectangular
+  room correlates strongly at t and at t +/- 180 deg (and a square one every 90 deg), which is why the window is there.
+  Show the secondary peaks in the report.
+- DSP-L-4: within 3 deg of the protractor. On the robot, report each turn beside ODOM's.
+- The method assumes a **pure rotation about the lidar axis** (SYS-9). Any translation between the two scans
+  smears the peak.
+- OPT-7: a corrected heading hc, kept on the F446 from measured turns whose corr passes a stated threshold.
+
+## Group 3: voltage chain (DSP-P)
+
+- DSP-P-1: decimate from a stated ADC rate (e.g. 1 kHz or 100 Hz) to 10 Hz on the robot node, matching lfilter within 1 mV.
+  Report the standard deviation of the pack reading, load off, before and after.
+- DSP-P-2: low and critical states on the filtered voltage, each with a stated hysteresis, such that a load step
+  alone does not change the state. Show a recorded load step with the raw and filtered voltage and the state.
+- OPT-8: record both dividers at >= 1 kHz for 10 s under a load switched at group 1's motor PWM frequency.
+  Predict where the ripple folds (`f_alias = |f - round(f/fs) * fs|`; a 20 kHz PWM sampled at exactly 1 kHz folds to
+  **0 Hz**, an offset that no digital filter can remove). Find it in averaged spectra, then add an RC low-pass at each ADC
+  input and predict and measure the drop.
+
+## Scripts (run with the project's Python; numpy, scipy and matplotlib are installed)
+
 ```
-r(t) = sum_j (a[(j+t)%360] - mean_a) * (b[j] - mean_b) / sqrt( sum (a - mean_a)^2 * sum (b - mean_b)^2 )
-turn = argmax_t r(t)   (reported in [-180, 180) deg CCW),   corr = r(turn)
+python .claude/skills/robot-dsp/scripts/design_decimator.py --fs 1000 --decim 10 --kind fir --passband 10 --stopband 50 --atten 40 --name wheel_lpf --out coef.json
+python .claude/skills/robot-dsp/scripts/design_decimator.py --fs 1000 --decim 10 --kind iir --ftype cheby2 --passband 10 --stopband 50 --atten 40 --out coef.json --plot resp.png
+python .claude/skills/robot-dsp/scripts/compare_board.py board_log.csv --coef coef.json --x-col x --y-col y --tol 0.01 --skip 200
+python .claude/skills/robot-dsp/scripts/scan_xcorr.py before.json after.json --around -88 --window 30 --plot xcorr.png
+python .claude/skills/robot-dsp/scripts/spectrum.py raw.csv --col x --fs 1000 --mark 20000 --mark 183 --plot spec.png
 ```
-- **Zeros (state this, DSP-L-3):** the bundled code uses **fill**. Each scan's invalid readings
-  (0, or outside 150-6000 mm) are replaced by that scan's mean of valid readings, so after mean removal
-  they are exactly 0 and add nothing to the numerator or the norms. Alternatives (`--zeros mask`: per-shift
-  Pearson over valid pairs only; `keep`: zeros as 0 mm) exist for discussion. The F446 and Python **must use the same rule**.
-- Why a window around ODOM's turn: a rectangular room correlates strongly at t and also near
-  t +/- 180 deg (a square room near every 90 deg). The encoders say roughly where the true peak is, and the
-  lidar refines it. Show the secondary peaks in DSP-L-2's plots and explain them from the room's symmetry.
-- It assumes a **pure rotation about the lidar axis** (SYS-9). Any translation between the scans changes
-  the distances, not just their order, so the peak drops and smears. A low corr is the warning sign.
-- Theory to cite: circular cross-correlation (circular because a scan is periodic in angle), normalization
-  to a correlation coefficient in [-1, 1], mean removal (otherwise the large constant part of the distances dominates),
-  and the 1 deg resolution of the scan (finer turns need interpolating around the peak, e.g. a parabola fit,
-  as an optional refinement).
-
-## Workflow
-
-1. **Record (DSP-L-1)** on the bench: mast on the protractor, `lidar-f446/scripts/scan_viewer.py --port COMx
-   --record pairs.jsonl`. Take a scan, turn by a measured angle (10-90 deg, both ways), take a scan. Repeat, plus a no-turn
-   pair. Note each protractor angle (a CSV beside the JSONL).
-2. **Analyze (DSP-L-2)** in Python, with every shift plotted:
-   ```
-   python .claude/skills/robot-dsp/scripts/scan_xcorr.py pairs.jsonl:0 pairs.jsonl:1 --around 45 --plot pair1.png
-   ```
-   It prints the global peak, the peak within the window, and the other peaks with their heights.
-3. **Board (DSP-L-3):** `lidar-f446/assets/scan_proc.h` `scan_turn()` is the same computation in float (about
-   61 shifts x 360 multiply-adds per scan). Run it in the scan thread after each scan, with `around` = ODOM's heading
-   change between the two SCAN_CMDs. Send `turn` and `scan_corr_e4(corr)` in SCAN_END.
-4. **Match (DSP-4):** have the F446 print each scan with its `turn` and `corr` (the JSON line format in `lidar-f446`),
-   record them, then:
-   ```
-   python .claude/skills/robot-dsp/scripts/scan_xcorr.py rec.jsonl --consecutive
-   ```
-   lists, for each consecutive pair, ODOM's turn, NumPy's turn and corr, and the F446's. It flags any pair whose
-   turn differs or whose corr is off by more than 0.001. Before flashing, `lidar-f446/scripts/check_scan_proc.py`
-   checks the C code itself against NumPy on the laptop.
-5. **Accuracy and effect (DSP-L-4):** a table of protractor angle vs lidar turn vs ODOM turn, with the errors and their
-   mean and spread. On the robot, each turn beside ODOM's. The effect in numbers: how far the encoders drift over
-   several turns, and how well the lidar agrees (and hc's correction, if OPT-7 is done).
-
-## Points examiners are likely to probe
-
-- Why remove the means? Why normalize? What would a corr of 0.6 mean physically?
-- Why is the turn sign `j + t` and not `j - t`? (Walk through a wall at index 90 after a +30 deg CCW turn: it is at index 60.)
-- What happens with many zero readings (open doorway, glass), or in a square room?
-- Why only 1 deg resolution, and how could you get finer?
-- Why float on the F446, and what is the cost? (Tie this to CAO: cycles per scan, against the time between scans.)
+Each script has `--help`, and `design_decimator.py`, `compare_board.py` and `scan_xcorr.py` have `--selftest`.

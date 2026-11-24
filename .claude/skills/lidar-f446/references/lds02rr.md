@@ -1,6 +1,6 @@
 # LDS02RR lidar: packets, parser, ordering, motor
 
-Sources: spec Table 2, Maker's Pet adapter schematic (project folder), and the Kaia.ai LDS library
+Sources: spec Table 2, Maker's Pet adapter schematic (`docs/datasheets/`), and the Kaia.ai LDS library
 (`kaiaai/LDS`, where `LDS_LDS02RR` reuses the Neato XV-11 parser with `cw = true`).
 
 ## Stream

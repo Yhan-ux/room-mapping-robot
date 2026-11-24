@@ -1,6 +1,6 @@
 ---
 name: esp32-idf
-description: ESP-IDF v6.1 on the ESP32 DevKitC (ESP32-WROOM-32) boards of the room-mapping robot. For group 2 that mainly means building, flashing and wiring the course's can_stub bench tester on a spare ESP32; it also explains the drive and robot-node ESP32s on the shared bus. Covers the toolchain on this Windows machine, safe GPIOs, ESP-IDF FreeRTOS traps (tick rate, cores, FPU in ISRs, double precision), and the v6.1 drivers — TWAI/CAN with an SN65HVD230, PCNT, LEDC/MCPWM, gptimer, ADC, Wi-Fi + esp-mqtt, cycle counting. Use this skill whenever building, flashing or debugging ESP32 code for this project — can_stub, idf.py errors, COM port or monitor problems, "twai.h is deprecated", "mqtt_client.h not found", a watchdog reset, choosing pins — even if the user only says "the ESP" or "the stub board".
+description: ESP-IDF v6.1 on the ESP32 DevKitC (ESP32-WROOM-32) boards of the room-mapping robot. Group 1 (drive) and group 3 (robot node) write their firmware with it, and every group builds, flashes and wires the course's can_stub bench tester on a spare ESP32. Covers the toolchain on this Windows machine, safe GPIOs, ESP-IDF FreeRTOS traps (tick rate, cores, FPU in ISRs, double precision), and the v6.1 drivers — TWAI/CAN with an SN65HVD230, PCNT, LEDC/MCPWM, gptimer, ADC, Wi-Fi + esp-mqtt, cycle counting. Use this skill whenever building, flashing or debugging ESP32 code for this project — can_stub, idf.py errors, COM port or monitor problems, "twai.h is deprecated", "mqtt_client.h not found", a watchdog reset, choosing pins — even if the user only says "the ESP" or "the stub board".
 ---
 
 # ESP32 firmware (ESP-IDF v6.1)
@@ -10,8 +10,8 @@ Two boards run ESP-IDF FreeRTOS: the **drive** (group 1: PID, encoders, odometry
 wired to an SN65HVD230 transceiver. The course mandates ESP-IDF v6.1 (no Arduino) and
 FreeRTOS with at least two tasks of stated priority and deadline (SYS-1).
 
-**Group 2 (this project's user) does not write ESP32 firmware.** It uses an ESP32 only to run
-**`can_stub`**, the course's ESP-IDF bench tester that plays the other nodes on the CAN bus (SYS-5):
+**Every group tests against `can_stub`** (SYS-5), and group 2 uses an ESP32 for nothing else.
+**`can_stub`** is the course's ESP-IDF bench tester that plays the other nodes on the CAN bus:
 1. Get the `can_stub` project from the course and copy it to a short path without spaces (e.g. `C:\work\can_stub`).
    Long or spaced paths break some IDF tools on Windows.
 2. In PowerShell: `. C:\Espressif\tools\Microsoft.v6.1.PowerShell_profile.ps1; cd C:\work\can_stub; idf.py set-target esp32; idf.py build`
@@ -25,7 +25,7 @@ The rest of this skill is for writing ESP32 firmware (groups 1 and 3, or changin
 Code snippets for every driver are in `references/drivers.md`. Read the section you need
 before writing driver code, because v6.x removed or deprecated many APIs that older tutorials use.
 
-## Toolchain on this machine
+## Toolchain (default EIM paths, as on the group 2 laptop; check yours)
 
 ESP-IDF v6.1 is installed by the Espressif Installation Manager:
 - Framework: `C:\esp\v6.1\esp-idf` (docs in `docs\en`, examples in `examples\`)
@@ -56,7 +56,7 @@ idf.py -p COM5 flash monitor         # find the port in Device Manager; Ctrl+] e
 
 ## Pins on the DevKitC (ESP32-WROOM-32)
 
-From the ESP32 Series Datasheet v5.3 (in the project folder: section 2.3 restrictions, Table 3-1 strapping pins, Table 2-1 ADC):
+From the ESP32 Series Datasheet v5.3 (in `docs/datasheets/`: section 2.3 restrictions, Table 3-1 strapping pins, Table 2-1 ADC):
 
 - **Never use GPIO6-11.** They are wired to the module's flash.
 - **Input-only: GPIO34, 35, 36 (VP), 39 (VN).** No output driver and no internal pull-ups.

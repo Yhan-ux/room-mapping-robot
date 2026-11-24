@@ -492,11 +492,11 @@ footer { border-top: 1px solid var(--line); padding-top: 18px; font-size: 13px; 
           <li>Start STM32CubeMX. On the home screen, under <em>New Project</em>, click <strong>ACCESS TO BOARD SELECTOR</strong>. (<em>File → New Project</em>, then the <em>Board Selector</em> tab, does the same.)</li>
           <li>In the <em>Commercial Part Number</em> box type <strong>NUCLEO-F446RE</strong>. Click the NUCLEO-F446RE row in the <em>Boards List</em>, then <strong>Start Project</strong> at the top right.</li>
           <li>"Initialize all peripherals with their default Mode?" → <strong>Yes</strong>.</li>
-          <li>Open the <strong>Project Manager</strong> tab. Set <em>Project Name</em> <code>lidar_f446</code>, <em>Project Location</em> <code>D:\project1.2</code>, <em>Toolchain / IDE</em> <strong>STM32CubeIDE</strong>. Press <kbd>Ctrl</kbd>+<kbd>S</kbd>.
-            If a folder dialog opens instead, create and choose <code>D:\project1.2\lidar_f446</code>: CubeMX names the project after the folder.</li>
+          <li>Open the <strong>Project Manager</strong> tab. Set <em>Project Name</em> <code>lidar_f446</code>, <em>Project Location</em> <code>D:\room-mapping-robot\group2-lidar</code>, <em>Toolchain / IDE</em> <strong>STM32CubeIDE</strong>. Press <kbd>Ctrl</kbd>+<kbd>S</kbd>.
+            If a folder dialog opens instead, create and choose <code>D:\room-mapping-robot\group2-lidar\lidar_f446</code>: CubeMX names the project after the folder.</li>
           <li>Go back to the <strong>Pinout &amp; Configuration</strong> tab.</li>
         </ol>
-        <div class="check"><span class="tag">You should see</span><div><p>The file <code>D:\project1.2\lidar_f446\lidar_f446.ioc</code> exists. In the chip view these pins are already green and labelled:
+        <div class="check"><span class="tag">You should see</span><div><p>The file <code>D:\room-mapping-robot\group2-lidar\lidar_f446\lidar_f446.ioc</code> exists. In the chip view these pins are already green and labelled:
           PA2 and PA3 (USART_TX, USART_RX), PA5 (LD2 [Green Led]), PC13 (B1 [Blue PushButton]), PA13 and PA14 (TMS, TCK), PH0 and PH1, PC14 and PC15.</p></div></div>
         <div class="explain"><span class="tag">Why the board</span><div><p>The board preset knows the Nucleo's wiring: the green LED, the blue button, the USB serial port and the debug pins, already named.
           <code>app.c</code> uses two of those names, <code>LD2_Pin</code> and <code>B1_Pin</code>, so don't rename or clear the labels on PA5 and PC13.
@@ -762,7 +762,7 @@ footer { border-top: 1px solid var(--line); padding-top: 18px; font-size: 13px; 
           <li>When "The Code is successfully generated" appears, click <em>Close</em> (or <em>Open Folder</em> to look). Don't use <em>Open Project</em>: section 3 imports the project into CubeIDE 2.3.</li>
         </ol>
         <div class="sheet-wrap"><table class="sheet"><tbody>
-          <tr><td>Project → Name · Location</td><td class="v">lidar_f446 · D:\project1.2</td><td></td></tr>
+          <tr><td>Project → Name · Location</td><td class="v">lidar_f446 · D:\room-mapping-robot\group2-lidar</td><td></td></tr>
           <tr><td>Project → Toolchain / IDE</td><td class="v">STM32CubeIDE</td><td class="why">Generate Under Root ticked</td></tr>
           <tr><td>Project → Minimum Heap · Stack</td><td class="v">0x1000 · 0x800</td><td class="why">defaults 0x200 · 0x400 are too small: printf needs heap; interrupts use the main stack</td></tr>
           <tr><td>Project → Thread-safe Settings</td><td class="v">Enable multi-threaded support · Default</td><td class="why">malloc and printf safe from several threads; generated as strategy 4 (FreeRTOS) in <code>Core\ThreadSafe\</code></td></tr>
@@ -771,7 +771,7 @@ footer { border-top: 1px solid var(--line); padding-top: 18px; font-size: 13px; 
           <tr><td>Advanced → Generated Function Calls</td><td class="v">MX_DMA_Init above MX_USART1_UART_Init</td><td class="why">otherwise DMA reception silently never starts</td></tr>
           <tr><td>Advanced → Register Callback</td><td class="v">DISABLE (all)</td><td class="why">app.c's <code>HAL_…Callback</code> functions are called only this way</td></tr>
         </tbody></table></div>
-        <div class="exp"><span class="tag">What you should find in D:\project1.2\lidar_f446 (as generated on 23 Nov)</span>
+        <div class="exp"><span class="tag">What you should find in D:\room-mapping-robot\group2-lidar\lidar_f446 (as generated on 23 Nov)</span>
 <pre class="term">lidar_f446.ioc              <span class="dim">your CubeMX settings</span>
 .project  .cproject         <span class="dim">the CubeIDE project (section 3 imports it)</span>
 Core\Inc\                   <span class="dim">main.h  usart.h  can.h  tim.h  dma.h  gpio.h  FreeRTOSConfig.h  stm32f4xx_hal_conf.h  stm32f4xx_it.h</span>
@@ -806,7 +806,7 @@ STM32F446RETX_RAM.ld        <span class="dim">linker script for running from RAM
         </div>
         <p><strong>To change a setting later</strong> (test T1 does this twice):</p>
         <ol class="list">
-          <li>In CubeMX: <em>File → Load Project</em> → <code>D:\project1.2\lidar_f446\lidar_f446.ioc</code>.</li>
+          <li>In CubeMX: <em>File → Load Project</em> → <code>D:\room-mapping-robot\group2-lidar\lidar_f446\lidar_f446.ioc</code>.</li>
           <li>Change the setting, press <kbd>Ctrl</kbd>+<kbd>S</kbd>, then <strong>GENERATE CODE</strong>.</li>
           <li>In CubeIDE: click the project, press <kbd>F5</kbd> to refresh, then build. Our files and everything inside USER CODE blocks survive.</li>
           <li>Then repeat step 2.12.</li>
@@ -849,8 +849,8 @@ STM32F446RETX_RAM.ld        <span class="dim">linker script for running from RAM
         <div class="step-head"><h3>Import and build the empty project</h3><label class="tick"><input type="checkbox" class="done" id="s3-import">Done</label></div>
         <p class="note">CubeIDE 2.x no longer contains CubeMX, so don't double-click the <code>.ioc</code> inside CubeIDE. The Nucleo doesn't need to be plugged in for this section.</p>
         <ol class="list">
-          <li>Start <strong>STM32CubeIDE 2.3.0</strong>. At <em>Select a directory as workspace</em> keep the default (<code>C:\Users\USER\STM32CubeIDE\workspace_2.3.0</code> on the group laptop) → <strong>Launch</strong>, then close the Information Center tab. The workspace only holds CubeIDE's own settings; the project stays in <code>D:\project1.2\lidar_f446</code>.</li>
-          <li><em>File → Import → General → Existing Projects into Workspace</em> → Next → <em>Select root directory</em> → Browse → <code>D:\project1.2\lidar_f446</code> → Select Folder. <code>lidar_f446</code> appears ticked.</li>
+          <li>Start <strong>STM32CubeIDE 2.3.0</strong>. At <em>Select a directory as workspace</em> keep the default (<code>C:\Users\USER\STM32CubeIDE\workspace_2.3.0</code> on the group laptop) → <strong>Launch</strong>, then close the Information Center tab. The workspace only holds CubeIDE's own settings; the project stays in <code>D:\room-mapping-robot\group2-lidar\lidar_f446</code>.</li>
+          <li><em>File → Import → General → Existing Projects into Workspace</em> → Next → <em>Select root directory</em> → Browse → <code>D:\room-mapping-robot\group2-lidar\lidar_f446</code> → Select Folder. <code>lidar_f446</code> appears ticked.</li>
           <li>Under <em>Options</em>, <strong>untick "Copy projects into workspace"</strong> → Finish. With it ticked, CubeIDE builds a copy, and code that CubeMX regenerates never reaches it. You should see <code>lidar_f446</code> in the Project Explorer with <code>Core</code>, <code>Drivers</code>, <code>Middlewares</code> and the <code>.ioc</code>.</li>
           <li>Click <code>lidar_f446</code> once → <em>Project → Build Project</em> (the hammer). The first build takes a minute or two, because it compiles all of ST's HAL and FreeRTOS. It must build clean before you add our code. If there are errors, don't edit the generated files: copy the first red line from the Console or the <em>Problems</em> tab.</li>
         </ol>
@@ -868,7 +868,7 @@ Build Finished. 0 errors, 0 warnings.</pre></div>
       <h2><span class="sn">4</span>Add the drop-in code</h2>
       <div class="step">
         <div class="step-head"><h3>Copy six files</h3><label class="tick"><input type="checkbox" class="done" id="s4-copy">Done</label></div>
-        <p>From <code>D:\project1.2\group2-lidar\drop-in\Core\</code> (or from <a href="#files">Files to copy</a> below):
+        <p>From <code>D:\room-mapping-robot\group2-lidar\drop-in\Core\</code> (or from <a href="#files">Files to copy</a> below):
           <code>app.h</code>, <code>lds.h</code>, <code>robot_can.h</code>, <code>scan_proc.h</code> → <code>lidar_f446\Core\Inc\</code>, and
           <code>app.c</code>, <code>lds.c</code> → <code>lidar_f446\Core\Src\</code>. CubeMX leaves files it didn't generate alone when you regenerate.</p>
       </div>
@@ -1011,7 +1011,7 @@ pk 0/s ok 0 bad 0 | rev 0 (0 pk) | rpm 0.0 duty 60% state 0 | front 0 | can tx 3
     <!-- files -->
     <section id="files">
       <h2><span class="sn">F</span>Files to copy</h2>
-      <p class="note">The exact files from <code>D:\project1.2\group2-lidar\drop-in\Core\</code>, so a teammate on another laptop can copy them from this page.</p>
+      <p class="note">The exact files from <code>D:\room-mapping-robot\group2-lidar\drop-in\Core\</code>, so a teammate on another laptop can copy them from this page.</p>
       <details class="file"><summary><span class="fname">app.h</span><span class="fdest">→ lidar_f446\Core\Inc\ · 34 lines</span><span class="fdesc">Bench settings: front offset, scan direction, spin gains and kick duty.</span></summary><div class="code"><button class="copy" type="button" data-copy="f-app-h">Copy</button><pre id="f-app-h">/*
  * app.h - group 2 lidar node (Nucleo-F446RE + LDS02RR): bring-up application.
  *

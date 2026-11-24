@@ -1,10 +1,26 @@
-# CubeIDE build output (rebuilt by Project -> Build)
-lidar_f446/Debug/
-lidar_f446/Release/
+# STM32CubeIDE build output (rebuilt by Project -> Build)
+Debug/
+Release/
+# Personal CubeIDE view settings
+.settings/com.st.stm32cube.ide.mcu.sfrview.prefs
+
+# ESP-IDF build output and generated config (sdkconfig can hold Wi-Fi credentials;
+# commit sdkconfig.defaults instead)
+build/
+managed_components/
+sdkconfig
+sdkconfig.old
+
+# Secrets and local config
+.env
+secrets.h
+config.local.json
 
 # Python
 __pycache__/
 *.pyc
+.venv/
+venv/
 
 # Backups and duplicate downloads
 *.bak
@@ -14,6 +30,7 @@ __pycache__/
 # Claude Code per-user settings
 .claude/settings.local.json
 
-# Windows
+# Editors and OS
+.vscode/
 Thumbs.db
 desktop.ini

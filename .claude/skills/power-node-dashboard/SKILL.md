@@ -14,7 +14,7 @@ battery states, `robot-dsp`) and the CAO part (the stop path, `robot-cao`). ESP-
 References in this skill:
 - `references/robot-node.md`: the robot node's tasks, mode state machine, every timeout,
   scan assembly, status publishing and the stop path. Read it before writing robot-node code.
-- `references/dashboard.md`: the Mosquitto setup on this laptop, a paho-mqtt v2 client pattern
+- `references/dashboard.md`: the Mosquitto setup on the dashboard laptop, a paho-mqtt v2 client pattern
   that is safe with a GUI, the map maths, and the PWR-4/PWR-5 behaviours.
 - `assets/mosquitto-robot.conf`: a broker config that accepts the robot over Wi-Fi.
 
@@ -66,7 +66,7 @@ References in this skill:
 
 ## Dashboard in one screen (details in `references/dashboard.md`)
 
-- Broker: Mosquitto 2.1.4 is installed at `C:\Program Files\mosquitto`. Since 2.0 it accepts only
+- Broker: Mosquitto 2.x on the dashboard laptop (Windows default `C:\Program Files\mosquitto`). Since 2.0 it accepts only
   localhost unless configured. Run it with `assets/mosquitto-robot.conf` and open TCP 1883 in Windows Firewall.
 - Remote (PWR-4): manual / scan / stop (+ auto / start), and drive `{"l","r"}` every 100 ms while a key is held.
   Will `offline` on `robot/remote/status`. **Publish `offline` yourself before the program closes.** A clean
@@ -78,9 +78,9 @@ References in this skill:
 
 ## Testing against the stubs (SYS-5, PWR-9, PWR-11)
 
-- Dashboard alone: `python mqtt_stub.py --host localhost --play robot` (fake robot node; type
+- Dashboard alone: `python tools/mqtt_stub.py --host localhost --play robot` (fake robot node; type
   `lidar off` to test the offline display).
-- Robot node alone: `python mqtt_stub.py --host <laptop IP> --play remote` (fake dashboard: `drive 200 200 3`,
+- Robot node alone: `python tools/mqtt_stub.py --host <laptop IP> --play remote` (fake dashboard: `drive 200 200 3`,
   `scan`, `stop`), with `can_stub` on the bus playing the drive and the lidar.
   - PWR-9: every command appears in the stub's printout and DRIVE_CMD follows on the CAN stub. Wi-Fi off while
     driving -> mode 0 within 500 ms.

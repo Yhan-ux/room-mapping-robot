@@ -11,7 +11,7 @@ and obeys the CAN contract. Plus the DSP part (wheel-speed filter, `robot-dsp`) 
 (float vs double control step, `robot-cao`). ESP-IDF specifics are in `esp32-idf`. Frame layouts
 are in `robot-contract` (use its `robot_can.h`).
 
-## Hardware facts (from the datasheets in the project folder)
+## Hardware facts (from the datasheets in `docs/datasheets/`)
 
 **TB6612FNG** (Toshiba datasheet, Pololu carrier page):
 - VM (motor) 4.5-13.5 V recommended, **15 V absolute max**. VCC (logic) 2.7-5.5 V, so feed it 3.3 V from

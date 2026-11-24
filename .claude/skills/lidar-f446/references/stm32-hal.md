@@ -9,9 +9,9 @@ Contents: [CubeMX setup](#cubemx) · [CMSIS-RTOS2](#rtos) · [UART RX by circula
 <a id="cubemx"></a>
 ## CubeMX / CubeIDE setup
 
-The group's verified click-by-click guide, pin plan and bring-up code are in `D:\project1.2\group2-lidar\`
+The group's verified click-by-click guide, pin plan and bring-up code are in `group2-lidar/` of this repository
 (`CUBEMX_SETUP.md`, `drop-in\Core\...`). Use them first. This section is the reference behind them.
-On this laptop: standalone STM32CubeMX (`AppData\Local\Programs\STM32CubeMX`) plus STM32CubeIDE 2.2.0, which no
+On the group 2 laptop: standalone STM32CubeMX (`AppData\Local\Programs\STM32CubeMX`) plus STM32CubeIDE 2.3, which no
 longer contains CubeMX: edit the .ioc in CubeMX, regenerate, then F5 in the IDE.
 
 1. New project from the **Board Selector: NUCLEO-F446RE**. Accept the default peripherals: USART2 = VCP, LD2, B1.

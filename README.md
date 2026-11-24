@@ -1,144 +1,177 @@
-# Room-mapping robot · Group 2: Lidar and Measurement
+# Room-Mapping Robot · Final Project 2026 (Groups 1-3)
 
-Group 2's part of the class room-mapping robot (final project, spec `project-2026-overview.pdf`). We build the
-**lidar node**: an LDS02RR lidar on a mast, our own interface board, and a **Nucleo-F446RE** running FreeRTOS that
+One class robot that maps a room or a hallway. It is driven from a laptop dashboard, takes a lidar scan at each stop,
+and the dashboard draws the walls with the room's **length and width**. Three groups each build one subsystem,
+and the three join on one **CAN bus**. The same robot is also the final project for **Digital Signal Processing** and
+**Computer Architecture and Organization**.
 
-- spins the lidar at **300 RPM** with a PI loop, starting from standstill (LID-2),
-- receives its 115200-baud stream by **circular DMA** and checks every packet (LID-3),
-- sends **LIDAR_STATUS** on CAN every 100 ms with speed, front distance and state (LID-6),
-- answers **SCAN_CMD** with 120 SCAN_DATA frames, SCAN_END and ROOM (LID-4, LID-7),
-- computes the turn angle between scans by circular cross-correlation (DSP-L),
-- and compares interrupt-per-byte against DMA reception in cycles (CAO-L).
+> **Demonstration and deadline: Saturday 5 December 2026.**
+> Each group submits its schematic, source code, specification sheet and slides by then.
+> Full specification: [`docs/project-2026-overview.pdf`](docs/project-2026-overview.pdf).
 
-**Demo and deadline: Saturday 5 December 2026.** The drive (group 1) and the robot node, power and dashboard
-(group 3) are other groups' work. We test against `can_stub` on a spare ESP32 instead (SYS-5).
+```mermaid
+flowchart LR
+    subgraph Robot
+        D["Group 1<br/>Drive ESP32<br/>motors, encoders, PID, odometry"]
+        L["Group 2<br/>Nucleo-F446RE<br/>LDS02RR lidar, scans, room size"]
+        N["Group 3<br/>Robot node ESP32<br/>modes, stop button, battery"]
+        P["Group 3<br/>18650 pack, fuse, switch, 5 V rail"]
+        D <-- "CAN 500 kbit/s" --> N
+        L <-- "CAN 500 kbit/s" --> N
+        P -. power .-> D & L & N
+    end
+    N <-. "Wi-Fi, MQTT" .-> B["MQTT broker<br/>(Mosquitto on the laptop)"]
+    B <--> DB["Group 3<br/>Dashboard: map, remote, node status"]
+```
 
-## Status (24 Nov 2026)
+## Find your group
 
-| Test | What it proves | Result |
+| Group | Subsystem | Board(s) | Your folder | Your guide | Your PR guide |
+|---|---|---|---|---|---|
+| **1** | Drive and Odometry | ESP32 DevKitC, TB6612FNG, 2 x JGB37-520 | [`group1-drive/`](group1-drive/) | [Group 1 guide](group1-drive/README.md) | [PR guide](group1-drive/PR_GUIDE.md) |
+| **2** | Lidar and Measurement | Nucleo-F446RE, LDS02RR | [`group2-lidar/`](group2-lidar/) | [Group 2 guide](group2-lidar/README.md) | [PR guide](group2-lidar/PR_GUIDE.md) |
+| **3** | Power, Remote and Dashboard | ESP32 robot node, 18650 pack, laptop | [`group3-power-node/`](group3-power-node/) | [Group 3 guide](group3-power-node/README.md) | [PR guide](group3-power-node/PR_GUIDE.md) |
+
+Every group also does a **DSP part** (spec Section 6) and a **CAO part** (spec Section 7) on its own board.
+Your group guide explains both.
+
+## Start here (every member, about 30 minutes)
+
+1. **Get access.** The repository is private. Send your GitHub username to the repository owner (`Yhan-ux`), then
+   accept the e-mail invitation (or open https://github.com/notifications).
+2. **Install the tools** for your group: [`docs/SETUP.md`](docs/SETUP.md). Everyone needs Git and Python; groups 1 and 3
+   need ESP-IDF v6.1; group 2 needs STM32CubeMX and STM32CubeIDE.
+3. **Clone the repository** (once):
+   ```
+   git clone https://github.com/Yhan-ux/room-mapping-robot.git
+   cd room-mapping-robot
+   ```
+   Use a short path without spaces, such as `D:\room-mapping-robot`. ESP-IDF breaks on long paths or paths with spaces.
+4. **Read your group's guide** (table above) from top to bottom. It lists what you must build, in what order, and how
+   each step is tested.
+5. **Read [`CONTRIBUTING.md`](CONTRIBUTING.md)**, the pull-request (PR) workflow for everyone, then your group's
+   `PR_GUIDE.md`. **Nobody pushes straight to `main`. Every change arrives by pull request.**
+6. **Make your first PR:** add your name to the *Members* table in your group's README. That checks your setup end to end.
+
+## Repository layout
+
+```
+README.md                  this page
+CONTRIBUTING.md            the pull-request workflow for everyone (git commands step by step)
+CLAUDE.md                  instructions Claude Code reads in this repository
+.github/
+  pull_request_template.md the form every PR starts from
+.claude/skills/            Claude Code skills for all three groups (see "Using Claude Code" below)
+docs/
+  project-2026-overview.pdf  the specification (source of truth)
+  SETUP.md                 tool installation per group
+  datasheets/              ESP32, TB6612FNG + Pololu carrier, STM32F446 RM0390, Nucleo UM1724, LDS02RR adapter
+tools/
+  mqtt_stub.py             course MQTT stub: plays the robot node or the dashboard on robot/#
+group1-drive/              Group 1: guide, PR guide, and (once created) the drive ESP32 firmware
+group2-lidar/              Group 2: F446 firmware (lidar_f446/), bring-up guide, schematic, tools
+group3-power-node/         Group 3: guide, PR guide, and (once created) robot node firmware and dashboard
+```
+
+## Status board
+
+Each group keeps its own row current in its PRs.
+
+| Group | Done | Next | Updated |
+|---|---|---|---|
+| 1 Drive | Guide and PR guide in the repository | Measure the motors and encoders; first motor spin, wheels up | 24 Nov |
+| 2 Lidar | F446 project builds clean; **T0** (board, 180 MHz, threads) and **T1** (CAN loopback) pass; interface board schematic drawn | CAN back to Normal mode; T3 with the real lidar once the interface board is built; SCAN_DATA burst (LID-4) | 24 Nov |
+| 3 Power / node / dashboard | Guide and PR guide in the repository | Power budget from groups 1 and 2; Mosquitto on the laptop; robot node Wi-Fi + MQTT with last will | 24 Nov |
+
+## The interface contract (spec Section 4), at a glance
+
+**All three groups build against this. A change must be agreed by all three groups and announced to the class before
+it is used** (see [`CONTRIBUTING.md`](CONTRIBUTING.md#changing-the-interface-contract)). Full details, timing rules, and the
+C/Python codec: [`.claude/skills/robot-contract/`](.claude/skills/robot-contract/SKILL.md).
+
+CAN: 500 kbit/s, 11-bit IDs, multi-byte fields little-endian, one sender per ID.
+
+| ID | Name | Sender | When | Bytes |
+|---|---|---|---|---|
+| 0x010 | STOP | robot node (G3) | on the event | 0 reason: 1 button, 2 remote, 3 battery critical, 4 wall ahead, 5 node silent |
+| 0x100 | DRIVE_CMD | robot node (G3) | every 100 ms | 0 mode; 1 seq; 2-3 a int16; 4-5 b int16 |
+| 0x180 | ODOM | drive (G1) | every 50 ms | 0-1 x mm; 2-3 y mm; 4-5 heading 0.01°; 6 state; 7 seq |
+| 0x200 | SCAN_CMD | robot node (G3) | on the event | 0 scan seq |
+| 0x280 | LIDAR_STATUS | F446 (G2) | every 100 ms | 0-1 speed 0.1 RPM; 2-3 front distance mm; 4 state; 5 last scan seq |
+| 0x300 | POWER | robot node (G3) | every 1000 ms | 0-1 pack mV; 2-3 5 V rail mV; 4 state 0 ok, 1 low, 2 critical |
+| 0x340 | SCAN_END | F446 (G2) | after the last SCAN_DATA | 0 seq; 1-2 turn °CCW; 3-4 corr x0.0001; 5-6 hc 0.01° or 0x7FFF |
+| 0x360 | ROOM | F446 (G2) | after SCAN_END | 0 seq; 1-2 length mm; 3-4 width mm |
+| 0x380 | SCAN_DATA | F446 (G2) | on SCAN_CMD, 120 frames | 0 seq; 1 block k; 2-7 readings 3k, 3k+1, 3k+2 (mm) |
+
+DRIVE_CMD modes: 0 hold (wheels stopped), 1 wheel speeds (a = left mm/s, b = right mm/s), 2 move and 3 turn (optional, OPT-2).
+
+MQTT (broker on the dashboard laptop, keepalive 10 s, JSON payloads): `robot/power/status`, `robot/drive/status`,
+`robot/lidar/status`, `robot/remote/status`, `robot/drive/odom`, `robot/lidar/scan`, `robot/power/telemetry`, `robot/mode`,
+`robot/remote/drive`, `robot/remote/cmd`. Only the robot node (group 3) talks MQTT on the robot.
+
+Shared helpers so every board packs frames the same way:
+- C header for every board: [`.claude/skills/robot-contract/assets/robot_can.h`](.claude/skills/robot-contract/assets/robot_can.h). Copy it into your firmware.
+- Python codec: `python .claude/skills/robot-contract/scripts/robot_can.py --selftest`
+- Map and room geometry reference: `python .claude/skills/robot-contract/scripts/scan_geometry.py --help`
+
+## Numbers the groups owe each other (SYS-10)
+
+Exchange these early. The receiving group designs from them, so post them in the class chat **and** in a PR that adds
+them to the giving group's README.
+
+| From | To | What |
 |---|---|---|
-| T0 | Board, 180 MHz clock, threads, LD2 blink, B1 scan line | **Pass** |
-| T1 | CAN1 in loopback: tx = rx, +10/s, fail 0 | **Pass** |
-| T2 | Parser on a synthetic stream from a USB-serial adapter (optional) | not run |
-| T3 | Real lidar: motor kick, ~450 packets/s, 300 RPM, state ready | waiting for the interface board |
-| T4 | Live scan and front direction (LID-5, LID-9) | – |
-| T5 | Against `can_stub` on the bus (SYS-5) | – |
+| Group 2 | Group 1 | Mast and interface board size, mass, mounting holes; where the lidar axis is |
+| Group 3 | Group 1 | Pack, robot node board, stop button: size, mass, mounting holes |
+| Group 1 | Group 3 | Motor voltage and stall current; motor PWM frequency; drive board current |
+| Group 2 | Group 3 | Lidar current while spinning (up to about 1 A at 5 V); Nucleo current |
 
-Still to write (marked `TODO` in `scan_thread`, `lidar_f446/Core/Src/app.c`): the SCAN_DATA/SCAN_END/ROOM burst (LID-4)
-and the turn/corr in SCAN_END (DSP-L-3). After that: the CAO-L measurements and the interrupt-per-byte comparison
-build, the spec sheet and the as-built schematic.
+## Shared timeline (11 days left)
 
-## What's in here
-
-```
-lidar_f446/                 STM32CubeIDE project (the firmware that runs)
-  lidar_f446.ioc            CubeMX settings: open in standalone STM32CubeMX, never edit by hand
-  Core/Src/app.c, lds.c     our code: threads, CAN, spin PID, packet parser
-  Core/Inc/app.h            tunables: front offset, scan direction, kick duty, PID gains
-  Core/Inc/robot_can.h      CAN frame IDs and pack/unpack (shared contract)
-  Core/Inc/scan_proc.h      front distance, ROOM, turn/corr search (float, no allocation)
-  Core/Src/*.c (others)     generated by CubeMX: edit only inside USER CODE blocks
-  Drivers/, Middlewares/    ST HAL, CMSIS and FreeRTOS, as copied by CubeMX
-group2-lidar/
-  CUBEMX_SETUP.md           step-by-step setup and bring-up guide (start here)
-  lidar-bringup.html        the same guide as a page with tick boxes, pin map and copyable files
-  drop-in/                  the original copies of our six files (guide section 4)
-  schematic/                interface board schematic (SVG, HTML, PDF) and its generator
-  robot-3d.html             3D sketch of the robot and mast
-  group2-day-log-*.pdf      what was done on 23-24 Nov
-.claude/skills/             Claude Code skills for this project: lidar-f446, robot-contract, robot-dsp,
-                            robot-cao, robot-deliverables, esp32-idf (scripts listed below)
-.claude/skills-archive/     the other groups' skills, kept for reference
-mqtt_stub.py                course MQTT stub (plays the robot or the remote on robot/#)
-*.pdf                       datasheets and manuals: RM0390, UM1724, LDS02RR adapter reference, ESP32, TB6612FNG
-```
-
-## Hardware
-
-| Signal | F446 pin | Nucleo header | Notes |
-|---|---|---|---|
-| Lidar TX → USART1_RX | PA10 | CN9-3 · D2 | 3.3 V level; USART2 is the ST-LINK serial port |
-| Motor PWM → MOSFET gate | PB4 | CN9-6 · D5 | TIM3_CH1, 10 kHz; gate pull-down keeps the motor off in reset |
-| CAN1_RX ← transceiver R | PB8 | CN5-10 · D15 | SN65HVD230 at 3.3 V, 500 kbit/s |
-| CAN1_TX → transceiver D | PB9 | CN5-9 · D14 | |
-| Transceiver 3V3 / GND | +3.3V / GND | CN6-4 / CN6-6 | |
-| Logs and scan lines | PA2 / PA3 | ST-LINK USB | USART2 virtual COM port, 115200 |
-
-- **Bench power:** Nucleo from USB only (JP5 on U5V). Lidar (VCC and motor, up to ~1 A) from a 5 V bench supply.
-  Join the grounds. Never feed 5 V into the Nucleo's +5V pin.
-- **Robot power:** 5 V rail into E5V (CN7-6) with JP5 on E5V, and no USB at the same time.
-- **CAN bench bus:** F446 and can_stub are both ends, so both keep their 120 Ω resistor (~60 Ω measured with power off).
-- **Before powering the lidar,** identify its pins with a multimeter, since the order differs between versions. Never open
-  the lidar: it holds a laser.
-
-## Firmware
-
-Clock 180 MHz (HSE bypass from the ST-LINK), APB1 45 MHz, APB2 90 MHz. CMSIS-RTOS2 on FreeRTOS:
-
-| Thread | Priority | Runs on | Job |
-|---|---|---|---|
-| lidar_rx | High | thread flag from the UART RxEvent (DMA half, full, idle) | copy bytes out of the DMA ring, sync on 0xFA, checksum, build the revolution |
-| spin | AboveNormal | every 20 ms | open-loop kick until packets arrive, then PI on the packet RPM → TIM3 duty |
-| status | Normal | every 100 ms | front distance, LIDAR_STATUS on CAN, 1 Hz LD2 blink, stats line |
-| scan | BelowNormal | queue from the CAN RX ISR (SCAN_CMD) or B1 | scan line on the VCP; CAN burst still TODO |
-
-Tunables are in `lidar_f446/Core/Inc/app.h`: `LIDAR_FRONT_OFFSET`, `LIDAR_RAW_CLOCKWISE`, `SPIN_KICK_DUTY`, `SPIN_KP`,
-`SPIN_KI`, `SPIN_PERIOD_MS`, `SPIN_FAULT_MS`.
-
-The stats line on the VCP, once a second:
-```
-pk 0/s ok 0 bad 0 | rev 0 (0 pk) | rpm 0.0 duty 60% state 0 | front 0 | can tx 3 fail 7 rx 0 | uart err 0
-```
-
-## Build, load, watch
-
-Tools: STM32CubeMX 6.18 (standalone), STM32CubeIDE 2.3, Python 3 with `pyserial` (and `numpy`/`matplotlib` for the viewer
-and DSP scripts).
-
-1. CubeIDE → *File → Import → Existing Projects into Workspace* → `lidar_f446` → **untick "Copy projects into workspace"**.
-2. *Project → Build Project*. Expect 0 errors, 0 warnings.
-3. Plug in the Nucleo → *Run → Debug As → STM32 C/C++ Application* → **F8** to resume. Later, **F11** builds and loads in one step.
-4. Serial monitor (COM5 on the group laptop; check Device Manager for yours):
-   ```
-   python -m serial.tools.miniterm COM5 115200
-   ```
-   Press RESET to see the start-up line. Quit with Ctrl+].
-
-To change a peripheral setting: open `lidar_f446.ioc` in standalone CubeMX → change → Ctrl+S → **GENERATE CODE** →
-in CubeIDE press **F5**, then build. Our own files and the USER CODE blocks survive regeneration; anything else typed
-into generated files is lost. Full walkthrough, expected outputs and troubleshooting: `group2-lidar/CUBEMX_SETUP.md`.
-
-## Laptop scripts
-
-Run from the repository root.
-
-| Script | Use |
+| By | Milestone |
 |---|---|
-| `.claude/skills/lidar-f446/scripts/scan_viewer.py --port COM5 --record bench.jsonl` | live scan from the VCP, recomputes front/length/width and flags differences (LID-9) |
-| `.claude/skills/lidar-f446/scripts/lds_packets.py make --room 4000 3000 --corrupt 0.02 --port COM7` | synthetic LDS02RR stream into a USB-serial adapter (T2) |
-| `.claude/skills/lidar-f446/scripts/lds_packets.py decode capture.bin` | packet count, checksum failures and RPM of a raw capture |
-| `.claude/skills/lidar-f446/scripts/check_scan_proc.py` | compiles `scan_proc.h` with gcc and checks it against the Python references |
-| `.claude/skills/robot-contract/scripts/robot_can.py decode 280 "..."` | decode or encode any frame of the CAN contract |
-| `.claude/skills/robot-dsp/scripts/scan_xcorr.py before.json after.json --around 90` | NumPy reference for the turn angle (DSP-L-2) |
-| `.claude/skills/robot-cao/scripts/cao_stats.py stats log.txt` | cycle-count tables, time budget and Amdahl numbers (CAO-L) |
+| Wed 25 Nov | SYS-10 numbers exchanged; pins chosen; schematic drafts; each board talks CAN to `can_stub` |
+| Sat 28 Nov | Each subsystem's core function passes on the bench alone (DRV-5/6, LID-2/4, PWR-9/11); DSP recordings made |
+| Tue 1 Dec | Joined robot first run; DSP on the board matches Python; CAO measurements done |
+| Thu 3 Dec | Mapping run against a tape; spec sheets filled with measured values; slides drafted |
+| Fri 4 Dec | Freeze `main`: rehearse the demo and the questions, charge the pack, schematics match the hardware |
+| Sat 5 Dec | Demonstration and presentation |
 
-Each script also has `--selftest` or `--help`.
+## Testing without the other groups (SYS-5)
 
-## Requirements (group 2)
+Every subsystem must pass its tests **alone, against the stubs**:
+- **`can_stub`**: course-supplied ESP-IDF firmware for a spare ESP32 + SN65HVD230. It sends the other nodes' CAN frames and
+  prints what it receives. Get it from the course and flash it as in [`docs/SETUP.md`](docs/SETUP.md#flashing-can_stub).
+- **`tools/mqtt_stub.py`**: plays the robot node (`--play robot`, to test the dashboard) or the dashboard (`--play remote`,
+  to test the robot node). Needs `pip install paho-mqtt`. Run `python tools/mqtt_stub.py --help`.
 
-| ID | Requirement | Test |
-|---|---|---|
-| LID-1 | Own interface board connects lidar to F446, motor by PWM; pins identified before power | Inspection |
-| LID-2 | 300 RPM within 10 RPM, from standstill with no packets yet | Bench |
-| LID-3 | UART by DMA; packets found by start byte; failed checksums dropped | Code, bench |
-| LID-4 | On SCAN_CMD: one revolution in SCAN_DATA, then SCAN_END and ROOM | Bench |
-| LID-5 | Reading i lies i degrees CCW from the robot front | Bench |
-| LID-6 | Front distance in every LIDAR_STATUS | Bench |
-| LID-7 | Turn since the previous scan in SCAN_END; walls, length, width in ROOM | Bench |
-| LID-8 | Mast per SYS-9, with its own base for the bench | Inspection |
-| LID-9 | Readings 0/90/180/270 and room size within max(50 mm, 2 %); live scan shown | Bench |
-| DSP-L-1..4 | Scan pairs on a protractor; Python xcorr; F446 turn/corr in SCAN_END; within 3° | Bench |
-| CAO-L-1..3 | Cycles per byte by interrupt vs DMA, processor share, time budget and priorities | Measurement |
+A two-node bench bus (your board + the stub) has two ends, so both transceivers keep their 120 Ω resistor:
+about 60 Ω between CANH and CANL with the power off (SYS-7).
 
-Every requirement row for all groups is in `.claude/skills/robot-deliverables/references/requirements.md`.
-The group 2 spec sheet template is `.claude/skills/robot-deliverables/assets/spec-sheet-group2.md`.
+## Using Claude Code (optional, recommended by the spec)
+
+Open Claude Code **at the repository root**. It reads [`CLAUDE.md`](CLAUDE.md) and loads the skills in `.claude/skills/`,
+which hold the course's facts, pin rules, code patterns and test procedures. Tell it your group first.
+
+| Skill | For |
+|---|---|
+| `robot-contract` | everyone: CAN frames, MQTT topics, timeouts, map geometry |
+| `esp32-idf` | groups 1 and 3, and anyone flashing `can_stub`: ESP-IDF v6.1, pins, TWAI, PCNT, LEDC, ADC, MQTT |
+| `robot-dsp` / `robot-cao` / `robot-deliverables` | everyone: DSP part, CAO part, spec sheet, slides, demo checklist |
+| `drive-odometry` | group 1 |
+| `lidar-f446`, `lidar-dsp`, `lidar-cao`, `lidar-deliverables` | group 2 |
+| `power-node-dashboard` | group 3 |
+
+Good first prompts: *"I'm in group 1. What should I do first today?"*, *"Explain DRV-6 and how we test it"*,
+*"Check my DRIVE_CMD parser against the contract"*, *"Commit this on a new branch and open a PR following our PR guide"*.
+The spec allows AI tools, **but any student may be asked to explain any part at the demo**, so ask it to explain, and
+understand what you commit.
+
+## Safety (spec Section 9)
+
+- Use protected 18650 cells or a protection board. Charge only with a Li-ion charger, never unattended. Stay with the pack
+  during a battery-life test.
+- Never power a board from the rail and from USB at the same time.
+- Find the lidar's pins with a multimeter and measure its TX level before connecting it. Do not open it: it holds a laser.
+- Measure encoder outputs before connecting them: an ESP32 input takes 3.3 V at most.
+- Run the first motor tests with the wheels off the floor.

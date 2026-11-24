@@ -1,11 +1,11 @@
 # Broker and dashboard on the laptop
 
-## Mosquitto (installed: 2.1.4, `C:\Program Files\mosquitto`)
+## Mosquitto (2.x; Windows default `C:\Program Files\mosquitto`)
 
 1. Since Mosquitto 2.0, a broker without a `listener` line accepts only localhost, so the robot node
-   cannot connect. Use the project config:
+   cannot connect. Use the project config (run from the repository root):
    ```powershell
-   & "C:\Program Files\mosquitto\mosquitto.exe" -c "D:\project1.2\.claude\skills\power-node-dashboard\assets\mosquitto-robot.conf" -v
+   & "C:\Program Files\mosquitto\mosquitto.exe" -c ".claude\skills\power-node-dashboard\assets\mosquitto-robot.conf" -v
    ```
    If the "Mosquitto Broker" Windows service is running, it already holds port 1883. Stop it first
    (`Stop-Service mosquitto`, admin) or give the config another port.
@@ -15,7 +15,7 @@
 3. The robot node's broker URI is the laptop's Wi-Fi IPv4 address (`ipconfig`), e.g. `mqtt://192.168.1.20`.
    It changes between networks, so make it configurable (menuconfig / NVS), not hard-coded.
 4. Check from the laptop: `mosquitto_sub -h <that IP> -t "robot/#" -v` (with the IP, not localhost, which
-   proves the listener is open), then `python mqtt_stub.py --host <IP> --play robot`.
+   proves the listener is open), then `python tools/mqtt_stub.py --host <IP> --play robot`.
 5. Some guest networks isolate clients from each other, and then nothing gets through. Use a phone hotspot or a
    travel router for the demo, with both laptop and robot on it.
 

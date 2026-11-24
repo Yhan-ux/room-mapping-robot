@@ -97,7 +97,7 @@ blocks it spans from the map file (`build/<project>.map`), and compares the gain
 
 - [ ] `mosquitto_sub -t "robot/#" -v` shows `robot/power/status online` (retained) after boot. Pull the
       robot node's power and `offline` appears within ~15 s (1.5 x keepalive).
-- [ ] `mqtt_stub.py --play remote`: drive, then stop typing -> mode 0 within 300 ms. `scan` -> mode 0, then SCAN_CMD on the CAN stub.
+- [ ] `tools/mqtt_stub.py --play remote`: drive, then stop typing -> mode 0 within 300 ms. `scan` -> mode 0, then SCAN_CMD on the CAN stub.
 - [ ] Laptop Wi-Fi off while driving -> mode 0 within 500 ms (PWR-9), and STOP once the broker loss is detected.
 - [ ] CAN stub withholds one SCAN_DATA -> no `robot/lidar/scan` published.
 - [ ] CAN stub stops ODOM -> STOP reason 5 and `robot/drive/status offline` within 1 s.

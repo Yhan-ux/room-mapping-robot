@@ -1,6 +1,6 @@
 ---
 name: lidar-f446
-description: Group 2 of the room-mapping robot. Covers the Nucleo-F446RE + LDS02RR lidar subsystem — the self-designed interface board (identifying the lidar's pins, MOSFET motor switch, connectors, Nucleo power), STM32CubeMX/HAL setup with CMSIS-RTOS2 (FreeRTOS), UART reception by circular DMA with packet sync and the XV-11 checksum, the 300 RPM spin PID from standstill, assembling a revolution into 360 readings ordered CCW from the robot front, front distance and LIDAR_STATUS, the SCAN_CMD -> 120 SCAN_DATA + SCAN_END + ROOM burst on bxCAN, the DWT cycle counter, reference C for front distance/ROOM/turn, and a live scan viewer. This is the user's own group. Use this skill whenever the user works on the STM32/Nucleo, CubeMX/CubeIDE, HAL UART/DMA/CAN/timers, CMSIS-RTOS2 threads or queues, the LDS02RR packets, lidar RPM control, scan ordering, front distance, ROOM length/width, or LID-1..LID-9 — even if they just say "the lidar", "the STM", or "packets are garbage".
+description: Group 2 of the room-mapping robot. Covers the Nucleo-F446RE + LDS02RR lidar subsystem — the self-designed interface board (identifying the lidar's pins, MOSFET motor switch, connectors, Nucleo power), STM32CubeMX/HAL setup with CMSIS-RTOS2 (FreeRTOS), UART reception by circular DMA with packet sync and the XV-11 checksum, the 300 RPM spin PID from standstill, assembling a revolution into 360 readings ordered CCW from the robot front, front distance and LIDAR_STATUS, the SCAN_CMD -> 120 SCAN_DATA + SCAN_END + ROOM burst on bxCAN, the DWT cycle counter, reference C for front distance/ROOM/turn, and a live scan viewer. Use this skill whenever the user works on the STM32/Nucleo, CubeMX/CubeIDE, HAL UART/DMA/CAN/timers, CMSIS-RTOS2 threads or queues, the LDS02RR packets, lidar RPM control, scan ordering, front distance, ROOM length/width, or LID-1..LID-9 — even if they just say "the lidar", "the STM", or "packets are garbage".
 ---
 
 # Lidar and measurement (group 2)
@@ -8,8 +8,8 @@ description: Group 2 of the room-mapping robot. Covers the Nucleo-F446RE + LDS02
 The group delivers (spec Tables 1, 8, 13, 18): the lidar mast, a **self-designed** interface
 board (no bought adapter, LID-1), and F446 firmware that spins the lidar at 300 RPM, receives it
 by DMA, sends LIDAR_STATUS, and answers SCAN_CMD with the scan, SCAN_END and ROOM. Plus the DSP
-part (turn angle by circular cross-correlation, `robot-dsp`) and the CAO part (interrupt-per-byte
-vs DMA, `robot-cao`). Frame layouts and geometry: `robot-contract` (use `robot_can.h`, and
+part (turn angle by circular cross-correlation, `lidar-dsp`) and the CAO part (interrupt-per-byte
+vs DMA, `lidar-cao`). Frame layouts and geometry: `robot-contract` (use `robot_can.h`, and
 `scan_geometry.py` as the reference for front distance and ROOM).
 
 Detailed references in this skill:
@@ -46,7 +46,7 @@ Detailed references in this skill:
   Then pass the protractor angle as `--around` to `robot-dsp/scripts/scan_xcorr.py` (or send ODOM frames from
   can_stub with the heading you turned to, so the F446's own search window is exercised).
 
-## Board facts (UM1724 and RM0390 in the project folder)
+## Board facts (UM1724 and RM0390 in `docs/datasheets/`)
 
 - STM32F446RET6: Cortex-M4F, up to 180 MHz, **single-precision** FPU (double is software), ART
   flash accelerator. With the CubeMX 180 MHz clock tree, APB1 = 45 MHz (CAN, USART2-5) and APB2 = 90 MHz (USART1/6).
@@ -112,7 +112,7 @@ Store the latest ODOM heading from CAN (needed for ROOM, and for DSP-L's search 
   the TX-complete callback, or `osDelay(1)` polling. Set "Transmit FIFO priority" = Disable (priority by
   identifier), so a queued LIDAR_STATUS (0x280) leaves before SCAN_DATA (0x380).
 - **DSP-L in SCAN_END:** turn (deg CCW) and corr x 10000 versus the previous scan, searched within
-  +/-30 deg of ODOM's turn between the two SCAN_CMDs. Algorithm, zero handling and NumPy reference: the `robot-dsp` skill.
+  +/-30 deg of ODOM's turn between the two SCAN_CMDs. Algorithm, zero handling and NumPy reference: the `lidar-dsp` skill.
 
 ## Bench tests (LID-1..9), against `can_stub` and the tape
 
@@ -125,4 +125,4 @@ Store the latest ODOM heading from CAN (needed for ROOM, and for DSP-L's search 
 | LID-9 | robot square to walls at ~1 m and ~2 m: readings 0/90/180/270 and length/width vs tape within max(50 mm, 2 %). Live scan: `scan_viewer.py --port COMx --record lid9.jsonl` |
 
 Write each with target, method, measured value with spread, and pass/fail on the spec sheet
-(`robot-deliverables`).
+(`lidar-deliverables`).

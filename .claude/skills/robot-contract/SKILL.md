@@ -11,7 +11,7 @@ So never add, move or resize a CAN field on your own. If a need comes up, write 
 proposal for the other groups. A subsystem *may* add MQTT topics under its own name
 (e.g. `robot/lidar/debug`) without asking.
 
-Source of truth: `project-2026-overview.pdf`, Section 4 (pages 3-5). If anything here seems to
+Source of truth: `docs/project-2026-overview.pdf`, Section 4 (pages 3-5). If anything here seems to
 disagree with the PDF, re-read the PDF and follow it.
 
 Shared helpers in this skill. Use them instead of hand-packing bytes:
@@ -120,12 +120,12 @@ numbers the F446 must reproduce (`python scan_geometry.py scan.json --heading 90
 
 ## Testing against the stubs (SYS-5)
 
-- `mqtt_stub.py` (project root, needs `pip install paho-mqtt`):
+- `tools/mqtt_stub.py` (needs `pip install paho-mqtt`):
   `--show` prints one of each payload with no broker. `--play robot` fakes the robot node for
   testing the dashboard. `--play remote` fakes the dashboard for testing the robot node. Without
   `--play` it only watches `robot/#`.
 - `can_stub` is ESP-IDF firmware for a spare ESP32 + transceiver that sends the other subsystems'
-  frames and prints what it receives. It comes from the course and is not in this folder.
+  frames and prints what it receives. It comes from the course and is not in this repository.
   Ask the user for it if a CAN-side test needs it.
 - To decode frames printed by a stub or logger:
   `python .claude/skills/robot-contract/scripts/robot_can.py decode 180 "10 00 F6 FF 28 23 01 05"`
