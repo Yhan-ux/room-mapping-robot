@@ -11,17 +11,28 @@ Spec: [`docs/project-2026-overview.pdf`](../docs/project-2026-overview.pdf) Tabl
 
 ## Members
 
-Add yourself in your first PR (see [`PR_GUIDE.md`](PR_GUIDE.md)).
+Fill in your main job in your first PR (see [`PR_GUIDE.md`](PR_GUIDE.md)).
 
 | Name | GitHub username | Main job |
 |---|---|---|
-| | | |
-| | | |
-| | | |
-| | | |
+| Joshua Santonia | W4H-0324 | |
+| Carl Justine Olavario | ceed-jay | |
+| Ken Espera | KenEspera | |
 
-A natural split for four people: **power hardware** (pack, rail, dividers, battery life), **robot node CAN side**
-(modes, timeouts, scans, stop path), **robot node MQTT side** (Wi-Fi, last will, publishing), **dashboard**.
+A natural split: **power hardware** (pack, rail, dividers, battery life), **robot node** (modes, timeouts, scans, stop path,
+Wi-Fi, last will, publishing), **dashboard**.
+
+**Where you may make changes:** only `group3-power-node/` and `.claude/skills/power-node-dashboard/`. The *Folder guard*
+check fails a PR that touches anything else. For a change elsewhere (the contract, root docs, `.gitignore`, another
+group's folder), open an issue and a maintainer makes it. See [`PR_GUIDE.md`](PR_GUIDE.md).
+
+## Status
+
+Keep this current in your PRs.
+
+| Date | Done | Next |
+|---|---|---|
+| 24 Nov | Guide and PR guide in the repository | Power numbers from groups 1 and 2; Mosquitto on the laptop; robot node Wi-Fi + MQTT with last will |
 
 ## Contents
 

@@ -1,0 +1,13 @@
+# Who reviews what. The last matching line wins.
+# GitHub only enforces this on a private repository with GitHub Pro (branch protection with
+# "Require review from Code Owners"); until then it documents ownership.
+
+# Everything not listed below: the maintainers (group 2)
+*                                        @Yhan-ux @RoiNieva
+
+# Group 3: power, robot node, dashboard
+/group3-power-node/                      @W4H-0324 @ceed-jay @KenEspera
+/.claude/skills/power-node-dashboard/    @W4H-0324 @ceed-jay @KenEspera
+
+# Who may change what (the folder guard) stays with the maintainers
+/.github/                                @Yhan-ux @RoiNieva

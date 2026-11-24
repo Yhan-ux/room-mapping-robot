@@ -16,14 +16,13 @@ Spec: [`docs/project-2026-overview.pdf`](../docs/project-2026-overview.pdf) Tabl
 
 ## Members
 
-Add yourself in your first PR (see [`PR_GUIDE.md`](PR_GUIDE.md)).
+Fill in your name and main job in your first PR (see [`PR_GUIDE.md`](PR_GUIDE.md)). Group 2 members are also the
+repository's maintainers: they review shared files and make changes other groups ask for in issues.
 
 | Name | GitHub username | Main job |
 |---|---|---|
 | | Yhan-ux | F446 firmware, CubeMX setup, bring-up tests |
-| | | |
-| | | |
-| | | |
+| Medoix | RoiNieva | |
 
 ## Status (24 Nov 2026)
 

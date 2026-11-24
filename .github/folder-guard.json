@@ -1,0 +1,10 @@
+{
+  "_comment": "Who may change what. Members listed in a group may only change files under that group's 'allowed' paths; the Folder guard workflow fails their PRs otherwise and opens an issue for a direct push to main. Logins not listed here are not limited by the guard. Only the maintainers change this file.",
+  "notify": "Yhan-ux",
+  "groups": {
+    "group3": {
+      "members": ["W4H-0324", "ceed-jay", "KenEspera"],
+      "allowed": ["group3-power-node/", ".claude/skills/power-node-dashboard/"]
+    }
+  }
+}

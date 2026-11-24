@@ -6,17 +6,21 @@ group 2 and the STM32 tools.
 ## Your rules
 
 - Branches start with **`g2/`**. Commit messages and PR titles start with **`G2:`**.
-- You own **`group2-lidar/`** and the skills `.claude/skills/lidar-*`. Anything else needs a reviewer from the group that
-  owns it (table in CONTRIBUTING).
+- You own **`group2-lidar/`** and the skills `.claude/skills/lidar-*`.
+- Group 2 (`Yhan-ux`, `RoiNieva`) are also the **maintainers**: you change the shared files (root docs, `.gitignore`,
+  `docs/`, `tools/`, the shared skills, the contract after an agreed proposal) on `shared/` or `docs/` branches, and you
+  act on issues other groups open for changes outside their folders. `.github/` (the folder guard and CODEOWNERS) stays
+  with the repository owner.
 - One member of group 2 approves each PR, preferably one who did **not** write it, so two people can explain it.
+- Before merging another group's PR, check that its **Folder guard** check is green.
 - `lidar_f446/Core/Inc/robot_can.h` is a copy of the shared contract header. Never change it in a `g2/` PR; a contract change
   goes through a proposal first.
 
 ## Your first PR (everyone, 10 minutes)
 
 1. `git switch main` → `git pull` → `git switch -c g2/add-<yourname>`
-2. Add your name, GitHub username and main job to the *Members* table in [`README.md`](README.md).
-3. `git add group2-lidar/README.md` → `git commit -m "G2: add <yourname> to members"` → `git push -u origin g2/add-<yourname>`
+2. In the *Members* table of [`README.md`](README.md), fill in your name and main job in your row (add a row if you are not listed).
+3. `git add group2-lidar/README.md` → `git commit -m "G2: <yourname> in members"` → `git push -u origin g2/add-<yourname>`
 4. Open the PR, ask a groupmate to approve, then **Squash and merge**.
 
 ## CubeMX changes (the `.ioc` file) need special care

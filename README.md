@@ -26,11 +26,14 @@ flowchart LR
 
 ## Find your group
 
-| Group | Subsystem | Board(s) | Your folder | Your guide | Your PR guide |
-|---|---|---|---|---|---|
-| **1** | Drive and Odometry | ESP32 DevKitC, TB6612FNG, 2 x JGB37-520 | [`group1-drive/`](group1-drive/) | [Group 1 guide](group1-drive/README.md) | [PR guide](group1-drive/PR_GUIDE.md) |
-| **2** | Lidar and Measurement | Nucleo-F446RE, LDS02RR | [`group2-lidar/`](group2-lidar/) | [Group 2 guide](group2-lidar/README.md) | [PR guide](group2-lidar/PR_GUIDE.md) |
-| **3** | Power, Remote and Dashboard | ESP32 robot node, 18650 pack, laptop | [`group3-power-node/`](group3-power-node/) | [Group 3 guide](group3-power-node/README.md) | [PR guide](group3-power-node/PR_GUIDE.md) |
+| Group | Subsystem | Board(s) | Members (GitHub) | Your folder | Your guide | Your PR guide |
+|---|---|---|---|---|---|---|
+| **1** | Drive and Odometry | ESP32 DevKitC, TB6612FNG, 2 x JGB37-520 | not on GitHub yet | [`group1-drive/`](group1-drive/) | [Group 1 guide](group1-drive/README.md) | [PR guide](group1-drive/PR_GUIDE.md) |
+| **2** | Lidar and Measurement | Nucleo-F446RE, LDS02RR | Yhan-ux, RoiNieva (maintainers) | [`group2-lidar/`](group2-lidar/) | [Group 2 guide](group2-lidar/README.md) | [PR guide](group2-lidar/PR_GUIDE.md) |
+| **3** | Power, Remote and Dashboard | ESP32 robot node, 18650 pack, laptop | W4H-0324, ceed-jay, KenEspera | [`group3-power-node/`](group3-power-node/) | [Group 3 guide](group3-power-node/README.md) | [PR guide](group3-power-node/PR_GUIDE.md) |
+
+Each group changes only its own folder (and its own skill). Group 3's PRs are checked automatically by the *Folder guard*;
+see [Who may change what](CONTRIBUTING.md#who-may-change-what).
 
 Every group also does a **DSP part** (spec Section 6) and a **CAO part** (spec Section 7) on its own board.
 Your group guide explains both.
@@ -51,7 +54,8 @@ Your group guide explains both.
    each step is tested.
 5. **Read [`CONTRIBUTING.md`](CONTRIBUTING.md)**, the pull-request (PR) workflow for everyone, then your group's
    `PR_GUIDE.md`. **Nobody pushes straight to `main`. Every change arrives by pull request.**
-6. **Make your first PR:** add your name to the *Members* table in your group's README. That checks your setup end to end.
+6. **Make your first PR:** fill in your row of the *Members* table in your group's README (add it if you are not
+   listed). That checks your setup end to end.
 
 ## Repository layout
 
@@ -61,6 +65,8 @@ CONTRIBUTING.md            the pull-request workflow for everyone (git commands 
 CLAUDE.md                  instructions Claude Code reads in this repository
 .github/
   pull_request_template.md the form every PR starts from
+  folder-guard.json        who may change which folders (checked on every PR by workflows/folder-guard.yml)
+  CODEOWNERS               who reviews which folders
 .claude/skills/            Claude Code skills for all three groups (see "Using Claude Code" below)
 docs/
   project-2026-overview.pdf  the specification (source of truth)
@@ -75,13 +81,12 @@ group3-power-node/         Group 3: guide, PR guide, and (once created) robot no
 
 ## Status board
 
-Each group keeps its own row current in its PRs.
+Each group keeps its status at the top of its own README, in its own PRs:
+[group 1](group1-drive/README.md#status) · [group 2](group2-lidar/README.md#status-24-nov-2026) ·
+[group 3](group3-power-node/README.md#status).
 
-| Group | Done | Next | Updated |
-|---|---|---|---|
-| 1 Drive | Guide and PR guide in the repository | Measure the motors and encoders; first motor spin, wheels up | 24 Nov |
-| 2 Lidar | F446 project builds clean; **T0** (board, 180 MHz, threads) and **T1** (CAN loopback) pass; interface board schematic drawn | CAN back to Normal mode; T3 with the real lidar once the interface board is built; SCAN_DATA burst (LID-4) | 24 Nov |
-| 3 Power / node / dashboard | Guide and PR guide in the repository | Power budget from groups 1 and 2; Mosquitto on the laptop; robot node Wi-Fi + MQTT with last will | 24 Nov |
+At 24 Nov: group 2's F446 project builds clean and passes **T0** (board, 180 MHz, threads) and **T1** (CAN loopback); groups 1
+and 3 have their guides and start from their phase 0.
 
 ## The interface contract (spec Section 4), at a glance
 

@@ -11,7 +11,8 @@ After this page, read your group's PR guide for the details that only apply to y
 
 1. **Never push to `main`.** Work on a branch, open a PR, get one approval, then merge.
 2. **Stay in your folder.** Group 1 changes `group1-drive/`, group 2 `group2-lidar/`, group 3 `group3-power-node/`.
-   Shared files (below) need a reviewer from every group they affect.
+   Group 3's PRs are checked automatically (see [Who may change what](#who-may-change-what)). Shared files are changed by
+   the maintainers (group 2); anyone else asks for a change in an issue.
 3. **One topic per PR.** "Encoder counting with PCNT" is one PR. "Encoders, PID and the README" is three.
 4. **Show it works.** Every PR says how it was tested and pastes the evidence (serial log, measured values, photo, plot).
 5. **The CAN/MQTT contract does not change in a PR from one group.** See [Changing the interface contract](#changing-the-interface-contract).
@@ -53,8 +54,8 @@ Name it `<group>/<what>`, lowercase, words joined by dashes:
 | `g1/` | group 1 | `g1/encoder-pcnt`, `g1/wheel-pid`, `g1/odom-frame` |
 | `g2/` | group 2 | `g2/can-normal-mode`, `g2/scan-burst`, `g2/xcorr-turn` |
 | `g3/` | group 3 | `g3/mqtt-last-will`, `g3/stop-path`, `g3/dashboard-map` |
-| `shared/` | anyone, for shared files | `shared/robot-can-fix` |
-| `docs/` | anyone, documentation only | `docs/setup-mosquitto` |
+| `shared/` | maintainers, for shared files | `shared/robot-can-fix` |
+| `docs/` | maintainers, shared documentation | `docs/setup-mosquitto` |
 
 ```
 git switch -c g1/encoder-pcnt
@@ -112,7 +113,8 @@ Ask for a review from a member of your group (see your group's PR guide for who 
 - [ ] No build output, logs, secrets or personal files in *Files changed*?
 - [ ] Frames and topics exactly as the contract says (IDs, byte order, units, rates)?
 - [ ] Could you explain this code at the demo? If not, ask the author to explain it in the PR. The oral questions are per student.
-- [ ] Docs, status board and spec-sheet rows updated if the PR changes what is done?
+- [ ] Docs, the group's status and spec-sheet rows updated if the PR changes what is done?
+- [ ] The *Folder guard* check is green?
 
 ### 7. Merge, then clean up
 
@@ -156,19 +158,36 @@ Not sure what the right result is? Stop and ask the person who wrote the other c
 deleting someone else's work. **Generated files** (CubeMX `.ioc` and the code it generates, `sdkconfig`) should not be
 merged by hand: take one side, then regenerate (group 2's PR guide explains this for CubeMX).
 
-## Shared files and who must review them
+## Who may change what
 
-| Path | Owner | Needs approval from |
+| Path | Who changes it | Needs approval from |
 |---|---|---|
-| `group1-drive/**` | group 1 | one member of group 1 |
-| `group2-lidar/**` | group 2 | one member of group 2 |
-| `group3-power-node/**` | group 3 | one member of group 3 |
-| `.claude/skills/robot-contract/**` (incl. `robot_can.h`) | all | one member of **each** group |
-| `.claude/skills/drive-odometry`, `lidar-*`, `power-node-dashboard` | that group | one member of that group |
-| `.claude/skills/robot-dsp`, `robot-cao`, `robot-deliverables`, `esp32-idf` | all | one member of each group affected |
-| `README.md`, `CONTRIBUTING.md`, `CLAUDE.md`, `.github/**`, `docs/**`, `tools/**` | all | one member of another group |
+| `group1-drive/**`, `.claude/skills/drive-odometry/` | group 1 | one member of group 1 |
+| `group2-lidar/**`, `.claude/skills/lidar-*` | group 2 | one member of group 2 |
+| `group3-power-node/**`, `.claude/skills/power-node-dashboard/` | group 3 | one member of group 3 |
+| `.claude/skills/robot-contract/**` (incl. `robot_can.h`) | maintainers, after a contract proposal | one member of **each** group |
+| `.claude/skills/robot-dsp`, `robot-cao`, `robot-deliverables`, `esp32-idf` | maintainers | one member of each group affected |
+| `README.md`, `CONTRIBUTING.md`, `CLAUDE.md`, `.gitignore`, `docs/**`, `tools/**` | maintainers | one member of another group |
+| `.github/**` (PR template, folder guard, CODEOWNERS) | maintainers only | the repository owner |
 
-Your own row of the status board in the root `README.md` may be updated in your group's PRs.
+The **maintainers** are group 2 (`Yhan-ux`, `RoiNieva`). If you are in another group and something outside your folder
+needs to change (a typo in a shared guide, a `.gitignore` line, a contract proposal), open an **Issue** describing it and a
+maintainer makes the change. Each group keeps its status at the top of its own README, so you never need to edit the root
+README for that.
+
+### The Folder guard check
+
+Group 3's members (`W4H-0324`, `ceed-jay`, `KenEspera`) may change only `group3-power-node/` and
+`.claude/skills/power-node-dashboard/`. A GitHub Actions check, **Folder guard**, enforces this on every pull request:
+
+- A PR by one of them that touches any other file shows a red ✗ *Folder guard* check and a comment listing the files.
+  Remove those changes from the branch (`git checkout origin/main -- <file>`, commit, push) and the check turns green.
+  **Do not merge a PR whose Folder guard check failed.**
+- A direct push to `main` that changes files outside their folder opens an issue assigned to the repository owner.
+
+The list of who is limited to which folders is `.github/folder-guard.json`. The check always runs the version on `main`,
+so a PR cannot switch it off by editing it. (GitHub's free plan cannot block a merge by itself; with GitHub Pro the owner can
+make the check and the `CODEOWNERS` reviews required.)
 
 ## Changing the interface contract
 
@@ -177,8 +196,8 @@ It is also graded ("Keeps the contract"). So:
 
 1. Open a GitHub **Issue** titled `Contract proposal: ...` with the exact change (frame, bytes, units, rate) and why.
 2. Get agreement from all three groups in the issue (a 👍 from each group's lead is enough) and announce it in class.
-3. Only then open a `shared/` PR that changes `robot_can.h`, `robot_can.py` and the contract skill together, with one
-   reviewer from each group.
+3. Only then a maintainer opens a `shared/` PR that changes `robot_can.h`, `robot_can.py` and the contract skill together,
+   with one reviewer from each group. Each group then copies the new `robot_can.h` into its own firmware in its own PR.
 
 A group **may** add MQTT topics under its own name (for example `robot/lidar/debug`) without asking.
 
