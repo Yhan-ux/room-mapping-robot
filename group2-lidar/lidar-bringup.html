@@ -290,7 +290,8 @@ footer { border-top: 1px solid var(--line); padding-top: 18px; font-size: 13px; 
       <div class="check"><span class="tag">Status · 24 Nov 2026</span><div><p>Sections 2 and 3 are done: CubeMX set up and code generated on 23 Nov (every value checked, step 2.12),
         and the empty project built clean in CubeIDE 2.3 on 24 Nov (0 errors, 0 warnings). Section 4's six files are copied and the two <code>freertos.c</code> lines added, and the build is clean.
         <strong>T0 passed</strong> on the board (SYSCLK 180 MHz, <code>state 4</code> after 3 s, <code>can tx 3 fail</code> +10/s, LD2 blinks, B1 prints a scan line). <strong>T1 passed</strong> (loopback: tx = rx, +10/s, fail 0). Next: CAN1 back to Normal, then T2 (optional, USB-serial adapter) or T3 (the real lidar).
-        The day log of 23–24 Nov is <code>group2-day-log-2026-11-23.pdf</code> (and <code>-minimal.pdf</code>) in the group2-lidar folder.</p></div></div>
+        The day log of 23–24 Nov is <code>group2-day-log-2026-11-23.pdf</code> (and <code>-minimal.pdf</code>) in the group2-lidar folder.
+        Since 24 Nov the project lives in the class repository <code>Yhan-ux/room-mapping-robot</code> under <code>group2-lidar\lidar_f446</code>; the paths below assume it is cloned to <code>D:\room-mapping-robot</code>.</p></div></div>
       <dl class="facts">
         <div><dt>Core clock</dt><dd>180 MHz · HSE bypass</dd></div>
         <div><dt>CAN1</dt><dd>500 kbit/s · PB8/PB9</dd></div>
@@ -902,7 +903,7 @@ Build Finished. 0 errors, 0 warnings.</pre></div>
     <section id="tests">
       <h2><span class="sn">5</span>Bring-up tests, in order</h2>
       <p class="note">Each test lists the output you should see. Copy the measured results into the spec sheet
-        (<code>.claude/skills/robot-deliverables/assets/spec-sheet-group2.md</code>).</p>
+        (<code>.claude/skills/lidar-deliverables/assets/spec-sheet-group2.md</code>).</p>
 
       <div class="step">
         <div class="step-head"><h3><span class="sn">T0</span>Board and clock, nothing wired</h3><label class="tick"><input type="checkbox" class="done" id="t0">Pass</label></div>
@@ -1899,7 +1900,7 @@ static inline int16_t scan_corr_e4(float corr) { return (int16_t)floorf(corr * 1
       against ST's F4 HAL v1.8.6 and CMSIS 5.9, and the parser matches the Python reference byte for byte.
       The CubeMX field names and preset values in section 2 come from the STM32CubeMX 6.18.1 database and NUCLEO-F446RE board preset installed on the group laptop.
       On 23 November 2026 section 2 was carried out on the group laptop and every value was confirmed in the generated code (step 2.12).
-      The code has not yet run on the board, and another CubeMX version may word a few fields differently.
+      The code first ran on the board on 24 November 2026 (tests T0 and T1 passed). Another CubeMX version may word a few fields differently.
     </footer>
   </main>
 </div>
