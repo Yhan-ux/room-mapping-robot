@@ -1,0 +1,1947 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<!-- Standalone copy of https://claude.ai/artifact/D5esKxebBB3tT8MHWWxgv6 . Opens offline: without
+     internet the IBM Plex fonts fall back to system fonts; tick-boxes are saved in this browser only. -->
+<title>Lidar Node Bring-Up</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans+Condensed:wght@500;600;700&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&display=swap">
+<style>
+/* Layout: a bench checklist. Sticky progress rail on the left, one reading column of steps;
+   settings as field/value sheets in mono, expected serial output as terminal blocks, pin roles colour-coded. */
+:root {
+  --bg: #f4f6f8;
+  --surface: #ffffff;
+  --sunk: #eaeef2;
+  --ink: #142029;
+  --muted: #566573;
+  --line: #d5dde4;
+  --accent: #1d5bd6;
+  --accent-ink: #ffffff;
+  --uart: #0b7f72;
+  --can: #c0420f;
+  --pwm: #7a3be0;
+  --pwr: #b4231a;
+  --gnd: #3b4652;
+  --ok: #157a3c;
+  --term-bg: #101820;
+  --term-fg: #d4e0ea;
+  --term-dim: #7f93a5;
+  --chip: #1f2a33;
+  --chip-ink: #c9d5df;
+  --pinfree: #a9b5c0;
+  --font-display: "IBM Plex Sans Condensed", "Arial Narrow", "Roboto Condensed", system-ui, sans-serif;
+  --font-body: "IBM Plex Sans", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, "Cascadia Mono", Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0d1217; --surface: #141b22; --sunk: #1b242d; --ink: #e2e9ef; --muted: #93a2b0; --line: #27323d;
+    --accent: #7ea8ff; --accent-ink: #0d1217; --uart: #3fcab6; --can: #ff8c4f; --pwm: #b996ff; --pwr: #ff7a6e;
+    --gnd: #a9b6c2; --ok: #4ccb7f; --term-bg: #090d11; --term-fg: #d4e0ea; --term-dim: #7f93a5;
+    --chip: #2c3945; --chip-ink: #d4e0ea; --pinfree: #4f5d6a; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0d1217; --surface: #141b22; --sunk: #1b242d; --ink: #e2e9ef; --muted: #93a2b0; --line: #27323d;
+  --accent: #7ea8ff; --accent-ink: #0d1217; --uart: #3fcab6; --can: #ff8c4f; --pwm: #b996ff; --pwr: #ff7a6e;
+  --gnd: #a9b6c2; --ok: #4ccb7f; --term-bg: #090d11; --term-fg: #d4e0ea; --term-dim: #7f93a5;
+  --chip: #2c3945; --chip-ink: #d4e0ea; --pinfree: #4f5d6a; color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+body {
+  background: var(--bg); color: var(--ink); font-family: var(--font-body); font-size: 15px; line-height: 1.6;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+a { color: var(--accent); }
+code, .mono { font-family: var(--font-mono); font-size: 0.88em; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.wrap { max-width: 1120px; margin: 0 auto; display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 48px; padding-block: 40px 80px; }
+@media (max-width: 900px) { .wrap { grid-template-columns: minmax(0, 1fr); gap: 24px; padding-block: 24px 60px; } }
+
+/* rail */
+.rail { position: sticky; top: calc(env(safe-area-inset-top, 0px) + 24px); align-self: start; display: flex; flex-direction: column; gap: 18px; }
+@media (max-width: 900px) { .rail { position: static; } .rail nav { display: none; } }
+.progress { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 14px; display: flex; flex-direction: column; gap: 8px; }
+.progress .label { font-family: var(--font-display); text-transform: uppercase; letter-spacing: 0.08em; font-size: 12px; color: var(--muted); font-weight: 600; }
+.progress .count { font-family: var(--font-mono); font-size: 22px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.progress .count small { font-size: 13px; color: var(--muted); font-weight: 400; }
+.bar { height: 6px; background: var(--sunk); border-radius: 3px; overflow: hidden; }
+.bar span { display: block; height: 100%; width: 0; background: var(--ok); transition: width .25s; }
+.linkbtn { align-self: flex-start; background: none; border: 0; padding: 0; color: var(--muted); font: inherit; font-size: 12.5px; text-decoration: underline; cursor: pointer; }
+.rail nav ol { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; font-size: 13.5px; }
+.rail nav a { display: block; padding: 4px 8px; border-radius: 4px; color: var(--muted); text-decoration: none; }
+.rail nav a:hover { background: var(--sunk); color: var(--ink); }
+.rail nav .num { font-family: var(--font-mono); font-size: 12px; margin-right: 6px; }
+
+/* header */
+main { min-width: 0; display: flex; flex-direction: column; gap: 56px; }
+.eyebrow { font-family: var(--font-display); text-transform: uppercase; letter-spacing: 0.1em; font-size: 12.5px; font-weight: 600; color: var(--muted); }
+h1 { font-family: var(--font-display); font-weight: 700; font-size: clamp(34px, 5vw, 48px); line-height: 1.05; margin: 6px 0 12px; letter-spacing: -0.01em; text-wrap: balance; }
+.lede { max-width: 64ch; color: var(--muted); margin: 0; font-size: 16px; }
+.facts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1px; background: var(--line); border: 1px solid var(--line); border-radius: 8px; overflow: hidden; margin-top: 24px; }
+@media (max-width: 700px) { .facts { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.facts div { background: var(--surface); padding: 12px 14px; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.facts dt { font-family: var(--font-display); text-transform: uppercase; letter-spacing: 0.08em; font-size: 11.5px; color: var(--muted); font-weight: 600; }
+.facts dd { margin: 0; font-family: var(--font-mono); font-size: 14px; font-weight: 500; }
+
+/* sections */
+section { display: flex; flex-direction: column; gap: 18px; scroll-margin-top: 24px; }
+h2 { font-family: var(--font-display); font-weight: 700; font-size: 26px; line-height: 1.15; margin: 0; display: flex; gap: 12px; align-items: baseline; text-wrap: balance; }
+h2 .sn { font-family: var(--font-mono); font-size: 15px; font-weight: 500; color: var(--accent); }
+h3 { font-family: var(--font-display); font-weight: 600; font-size: 18.5px; margin: 0; text-wrap: balance; }
+p { margin: 0; max-width: 68ch; }
+.note { font-size: 14px; color: var(--muted); max-width: 68ch; }
+.note strong { color: var(--ink); }
+.warn { border-left: 3px solid var(--can); background: var(--surface); padding: 10px 14px; font-size: 14px; max-width: 72ch; border-radius: 0 6px 6px 0; }
+
+.step { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 18px 20px; display: flex; flex-direction: column; gap: 12px; }
+.step.is-done { border-color: color-mix(in srgb, var(--ok) 55%, var(--line)); }
+.step-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+.step-head h3 .sn { font-family: var(--font-mono); font-size: 13.5px; color: var(--muted); font-weight: 500; margin-right: 8px; }
+.tick { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); cursor: pointer; user-select: none; white-space: nowrap; }
+.tick input { width: 17px; height: 17px; accent-color: var(--ok); margin: 0; cursor: pointer; }
+.step.is-done .tick { color: var(--ok); font-weight: 600; }
+
+ul.list, ol.list { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 6px; max-width: 70ch; }
+
+/* settings sheet */
+.sheet { width: 100%; border-collapse: collapse; font-size: 14px; }
+.sheet-wrap { overflow-x: auto; }
+.sheet th, .sheet td { text-align: left; padding: 7px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+.sheet th { font-family: var(--font-display); text-transform: uppercase; letter-spacing: 0.07em; font-size: 11.5px; color: var(--muted); font-weight: 600; }
+.sheet td:first-child { color: var(--muted); }
+.sheet td.v { font-family: var(--font-mono); font-size: 13.5px; font-weight: 500; color: var(--ink); white-space: nowrap; }
+.sheet tr:last-child td { border-bottom: 0; }
+.sheet .why { color: var(--muted); font-size: 13px; }
+
+/* pins */
+.board { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+@media (max-width: 560px) { .board { grid-template-columns: minmax(0, 1fr); } }
+.hdr { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.hdr-name { font-family: var(--font-display); font-weight: 600; text-transform: uppercase; letter-spacing: 0.08em; font-size: 12px; color: var(--muted); }
+.pins { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 3px; }
+.pins li { display: grid; grid-template-columns: 14px 22px 52px minmax(0, 1fr); align-items: center; gap: 8px; font-family: var(--font-mono); font-size: 12.5px; color: var(--muted); min-height: 22px; }
+.pad { width: 12px; height: 12px; border: 2px solid var(--line); border-radius: 2px; }
+.pins .pn { color: var(--muted); text-align: right; font-variant-numeric: tabular-nums; }
+.pins li.use { color: var(--ink); font-weight: 500; }
+.pins li.use .pad { border-color: var(--role); background: var(--role); }
+.pins li.use .sig { color: var(--role); font-weight: 600; font-size: 12px; overflow-wrap: anywhere; }
+.uart { --role: var(--uart); } .can { --role: var(--can); } .pwm { --role: var(--pwm); } .pwr { --role: var(--pwr); } .gnd { --role: var(--gnd); }
+.legend { display: flex; flex-wrap: wrap; gap: 14px; font-size: 13px; color: var(--muted); }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+.legend i { width: 10px; height: 10px; border-radius: 2px; background: var(--role); display: inline-block; }
+
+/* code and terminal */
+.code { position: relative; min-width: 0; }
+.code pre, .term { margin: 0; overflow-x: auto; border-radius: 6px; font-family: var(--font-mono); font-size: 13px; line-height: 1.55; padding: 12px 14px; }
+.code pre { background: var(--sunk); color: var(--ink); border: 1px solid var(--line); }
+.code .copy { position: absolute; top: 6px; right: 6px; font: 500 12px var(--font-body); background: var(--surface); color: var(--ink); border: 1px solid var(--line); border-radius: 4px; padding: 3px 9px; cursor: pointer; }
+.code .copy:hover { border-color: var(--accent); }
+.code pre { padding-right: 70px; }
+.term { background: var(--term-bg); color: var(--term-fg); }
+.term .dim { color: var(--term-dim); }
+.exp { display: flex; flex-direction: column; gap: 6px; }
+.exp .tag { font-family: var(--font-display); text-transform: uppercase; letter-spacing: 0.08em; font-size: 11.5px; color: var(--muted); font-weight: 600; }
+
+/* tables */
+.table-wrap { overflow-x: auto; }
+table.grid { border-collapse: collapse; width: 100%; font-size: 14px; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; }
+table.grid th, table.grid td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+table.grid th { font-family: var(--font-display); text-transform: uppercase; letter-spacing: 0.07em; font-size: 11.5px; color: var(--muted); font-weight: 600; }
+table.grid tr:last-child td { border-bottom: 0; }
+table.grid td.m { font-family: var(--font-mono); font-size: 13px; white-space: nowrap; }
+
+/* files */
+details.file { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; }
+details.file summary { cursor: pointer; padding: 12px 16px; display: flex; gap: 12px; align-items: baseline; flex-wrap: wrap; list-style: none; }
+details.file summary::-webkit-details-marker { display: none; }
+details.file summary::before { content: "▸"; color: var(--muted); font-size: 12px; transition: transform .15s; display: inline-block; }
+details.file[open] summary::before { transform: rotate(90deg); }
+details.file .fname { font-family: var(--font-mono); font-weight: 600; font-size: 14px; }
+details.file .fdest { font-family: var(--font-mono); font-size: 12.5px; color: var(--muted); }
+details.file .fdesc { font-size: 13.5px; color: var(--muted); flex-basis: 100%; padding-left: 22px; }
+details.file .code { margin: 0 12px 12px; }
+details.file .code pre { max-height: 520px; }
+
+/* beginner guide (section 2): click paths, why / check blocks, window sketch, clock tree, CAN bit */
+kbd { font-family: var(--font-mono); font-size: 0.8em; background: var(--surface); border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 4px; padding: 0 5px; white-space: nowrap; }
+h4 { font-family: var(--font-display); font-weight: 600; font-size: 13px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); margin: 6px 0 0; }
+.where { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 20px; font-family: var(--font-mono); font-size: 12.5px; max-width: none; }
+.where span { position: relative; background: var(--sunk); border: 1px solid var(--line); border-radius: 4px; padding: 1px 8px; }
+.where span + span::before { content: "›"; position: absolute; left: -14px; color: var(--muted); }
+.explain, .check { display: grid; grid-template-columns: 8.5rem minmax(0, 1fr); gap: 4px 14px; font-size: 14px; max-width: 80ch; }
+.explain > div, .check > div { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.explain .tag, .check .tag { font-family: var(--font-display); text-transform: uppercase; letter-spacing: 0.08em; font-size: 11.5px; font-weight: 600; color: var(--muted); padding-top: 2px; }
+.explain p { color: var(--muted); }
+.explain p strong, .explain p em { color: var(--ink); }
+.check { border-left: 3px solid var(--ok); background: color-mix(in srgb, var(--ok) 7%, var(--surface)); padding: 9px 14px; border-radius: 0 6px 6px 0; }
+.check .tag { color: var(--ok); }
+@media (max-width: 560px) { .explain, .check { grid-template-columns: minmax(0, 1fr); } }
+
+.winmap { margin: 0; background: var(--sunk); border: 1px solid var(--line); border-radius: 8px; overflow: hidden; font-size: 12px; }
+.wm-n { position: absolute; top: 6px; left: 7px; width: 18px; height: 18px; border-radius: 50%; background: var(--ink); color: var(--surface); font: 600 11px/18px var(--font-mono); text-align: center; }
+.wm-tabs { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding: 8px 10px; background: var(--surface); border-bottom: 1px solid var(--line); }
+.wm-tabs .wm-n { position: static; margin-right: 4px; flex: none; }
+.wm-tab { padding: 2px 10px; border-radius: 4px; font-family: var(--font-display); font-weight: 600; font-size: 12.5px; color: var(--muted); }
+.wm-tab.is-on { background: var(--accent); color: var(--accent-ink); }
+.wm-body { display: grid; grid-template-columns: 158px minmax(0, 1fr) 206px; gap: 8px; padding: 8px; }
+@media (max-width: 760px) { .wm-body { grid-template-columns: minmax(0, 1fr); } }
+.wm-mid { display: grid; gap: 8px; align-content: start; min-width: 0; }
+.wm-pane { position: relative; background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 32px 10px 10px; min-width: 0; }
+.wm-h { position: absolute; top: 7px; left: 32px; right: 8px; font-family: var(--font-display); font-weight: 600; text-transform: uppercase; letter-spacing: 0.07em; font-size: 10.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wm-cats ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 1px; font-family: var(--font-mono); font-size: 11.5px; }
+.wm-cats li { padding: 0 4px 0 14px; color: var(--muted); border-radius: 3px; }
+.wm-cats li.grp { padding-left: 0; margin-top: 5px; color: var(--ink); font-weight: 600; }
+.wm-cats li.grp:first-child { margin-top: 0; }
+.wm-cats li.on { color: var(--ok); }
+.wm-cats li.sel { background: color-mix(in srgb, var(--accent) 18%, var(--surface)); color: var(--ink); }
+.wm-field { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; padding: 4px 0; border-bottom: 1px dashed var(--line); font-size: 11.5px; }
+.wm-field:last-child { border-bottom: 0; }
+.wm-field > span:first-child { color: var(--muted); }
+.wm-sel, .wm-val { font-family: var(--font-mono); text-align: right; }
+.wm-sel { background: var(--sunk); border: 1px solid var(--line); border-radius: 3px; padding: 0 6px; white-space: nowrap; }
+.wm-ctabs { display: flex; flex-wrap: wrap; gap: 2px 12px; padding-bottom: 6px; margin-bottom: 2px; border-bottom: 1px solid var(--line); font-size: 11px; color: var(--muted); }
+.wm-ctabs .is-on { color: var(--ink); font-weight: 600; box-shadow: 0 2px 0 var(--accent); }
+.wm-pinout { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.chip { position: relative; width: 172px; height: 172px; flex: none; }
+.chip::before, .chip::after { content: ""; position: absolute; }
+.chip::before { left: 24px; right: 20px; top: 0; bottom: 0;
+  background: repeating-linear-gradient(90deg, var(--pinfree) 0 4px, transparent 4px 8px) top / 100% 14px no-repeat,
+              repeating-linear-gradient(90deg, var(--pinfree) 0 4px, transparent 4px 8px) bottom / 100% 14px no-repeat; }
+.chip::after { top: 24px; bottom: 20px; left: 0; right: 0;
+  background: repeating-linear-gradient(180deg, var(--pinfree) 0 4px, transparent 4px 8px) left / 14px 100% no-repeat,
+              repeating-linear-gradient(180deg, var(--pinfree) 0 4px, transparent 4px 8px) right / 14px 100% no-repeat; }
+.chip-body { position: absolute; inset: 14px; z-index: 1; border-radius: 4px; background: var(--chip); color: var(--chip-ink); display: grid; place-items: center; text-align: center; font: 500 10.5px/1.5 var(--font-mono); }
+.chip-body::before { content: ""; position: absolute; left: 9px; top: 9px; width: 7px; height: 7px; border-radius: 50%; border: 1px solid var(--chip-ink); }
+.chip .gp, .chip .op { position: absolute; z-index: 2; background: var(--ok); }
+.chip .op { background: var(--can); }
+.chip .l { left: 0; width: 14px; height: 4px; } .chip .r { right: 0; width: 14px; height: 4px; }
+.chip .t { top: 0; width: 4px; height: 14px; } .chip .b { bottom: 0; width: 4px; height: 14px; }
+.wm-find { align-self: stretch; display: flex; gap: 8px; font-family: var(--font-mono); font-size: 11.5px; color: var(--muted); background: var(--sunk); border: 1px solid var(--line); border-radius: 4px; padding: 2px 8px; }
+.wm-find span { color: var(--ink); }
+.pinkey { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px 12px; font-size: 11px; color: var(--muted); }
+.pinkey i { display: inline-block; width: 12px; height: 4px; margin-right: 5px; vertical-align: middle; background: var(--c); }
+
+.clk { display: flex; flex-direction: column; gap: 8px; background: var(--sunk); border-radius: 8px; padding: 12px; }
+.clk-row { display: flex; flex-wrap: wrap; align-items: stretch; gap: 6px; }
+.clk-arr { align-self: center; color: var(--muted); font-family: var(--font-mono); }
+.clk-box { background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 6px 10px; display: flex; flex-direction: column; min-width: 0; }
+.clk-box.main { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.clk-box .k { font-family: var(--font-display); text-transform: uppercase; letter-spacing: 0.07em; font-size: 10.5px; font-weight: 600; color: var(--muted); }
+.clk-box .v { font-family: var(--font-mono); font-weight: 600; font-size: 15px; font-variant-numeric: tabular-nums; }
+.clk-box .u { font-size: 12px; color: var(--muted); }
+.clk-buses { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+@media (max-width: 640px) { .clk-buses { grid-template-columns: minmax(0, 1fr); } }
+
+.bit { display: flex; flex-direction: column; gap: 6px; background: var(--sunk); border-radius: 8px; padding: 12px; }
+.bit-row { position: relative; display: grid; grid-template-columns: repeat(18, minmax(0, 1fr)); gap: 2px; padding-top: 20px; }
+.bit-row i { height: 22px; border-radius: 2px; background: color-mix(in srgb, var(--can) 38%, var(--surface)); }
+.bit-row i.sync { background: var(--ink); }
+.bit-row i.bs2 { background: color-mix(in srgb, var(--accent) 45%, var(--surface)); }
+.bit-sp { position: absolute; top: 2px; bottom: -3px; left: calc(16 / 18 * 100% - 1px); width: 2px; background: var(--ink); z-index: 1; }
+.bit-sp span { position: absolute; top: -2px; right: 7px; white-space: nowrap; font: 600 11px var(--font-mono); }
+.bit-lab { display: grid; grid-template-columns: repeat(18, minmax(0, 1fr)); gap: 2px; font-family: var(--font-mono); font-size: 11px; color: var(--muted); text-align: center; }
+.bit-lab span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.bit-cap { font-size: 13px; color: var(--muted); }
+
+footer { border-top: 1px solid var(--line); padding-top: 18px; font-size: 13px; color: var(--muted); max-width: 80ch; }
+
+@media (prefers-reduced-motion: reduce) { .bar span, details.file summary::before { transition: none; } }
+</style>
+<style>body { margin: 0; } img { max-width: 100%; } [hidden] { display: none !important; }</style>
+</head>
+<body>
+<div class="wrap">
+  <aside class="rail" aria-label="Progress and contents">
+    <div class="progress">
+      <span class="label">Bench progress</span>
+      <span class="count"><span id="progress-count">0</span><small> / <span id="progress-total">0</span> steps</small></span>
+      <div class="bar" aria-hidden="true"><span id="progress-bar"></span></div>
+      <button class="linkbtn" id="reset-progress" type="button">Clear ticks</button>
+    </div>
+    <nav aria-label="Contents">
+      <ol>
+        <li><a href="#before"><span class="num">0</span>Before the lab</a></li>
+        <li><a href="#pins"><span class="num">1</span>Pins and wiring</a></li>
+        <li><a href="#cubemx"><span class="num">2</span>STM32CubeMX</a></li>
+        <li><a href="#cubeide"><span class="num">3</span>CubeIDE 2.3</a></li>
+        <li><a href="#dropin"><span class="num">4</span>Add the code</a></li>
+        <li><a href="#tests"><span class="num">5</span>Bring-up tests</a></li>
+        <li><a href="#trouble"><span class="num">6</span>If something is wrong</a></li>
+        <li><a href="#yours"><span class="num">7</span>Left for you</a></li>
+        <li><a href="#files"><span class="num">F</span>Files to copy</a></li>
+      </ol>
+    </nav>
+  </aside>
+
+  <main>
+    <header>
+      <div class="eyebrow">Room-mapping robot · Group 2 · Lidar and Measurement</div>
+      <h1>Lidar node bring-up</h1>
+      <p class="lede">Nucleo-F446RE + LDS02RR, from a blank STM32CubeMX project to a board that receives the lidar by DMA,
+        holds it at 300 RPM and reports on CAN. Work top to bottom and tick each step as you go. New to CubeMX? Step 2.0 is a short tour of it.
+        Demo and deadline: Saturday 5 December 2026.</p>
+      <div class="check"><span class="tag">Status · 24 Nov 2026</span><div><p>Sections 2 and 3 are done: CubeMX set up and code generated on 23 Nov (every value checked, step 2.12),
+        and the empty project built clean in CubeIDE 2.3 on 24 Nov (0 errors, 0 warnings). Section 4's six files are copied and the two <code>freertos.c</code> lines added, and the build is clean.
+        <strong>T0 passed</strong> on the board (SYSCLK 180 MHz, <code>state 4</code> after 3 s, <code>can tx 3 fail</code> +10/s, LD2 blinks, B1 prints a scan line). <strong>T1 passed</strong> (loopback: tx = rx, +10/s, fail 0). Next: CAN1 back to Normal, then T2 (optional, USB-serial adapter) or T3 (the real lidar).
+        The day log of 23–24 Nov is <code>group2-day-log-2026-11-23.pdf</code> (and <code>-minimal.pdf</code>) in the group2-lidar folder.</p></div></div>
+      <dl class="facts">
+        <div><dt>Core clock</dt><dd>180 MHz · HSE bypass</dd></div>
+        <div><dt>CAN1</dt><dd>500 kbit/s · PB8/PB9</dd></div>
+        <div><dt>Lidar in</dt><dd>USART1 · 115200 · DMA</dd></div>
+        <div><dt>Motor PWM</dt><dd>TIM3_CH1 · 10 kHz · PB4</dd></div>
+      </dl>
+    </header>
+
+    <!-- 0 -->
+    <section id="before">
+      <h2><span class="sn">0</span>Before the lab</h2>
+      <p class="note">The first item needs internet. The last time CubeMX ran on the group laptop it could not reach ST's server.</p>
+      <div class="step">
+        <div class="step-head"><h3>Download the STM32F4 firmware package</h3><label class="tick"><input type="checkbox" class="done" id="s0-fw">Done</label></div>
+        <p>STM32CubeMX → <em>Help → Manage embedded software packages</em> → STM32F4 → tick the newest <strong>STM32Cube MCU Package for STM32F4</strong> → <em>Install</em>.</p>
+      </div>
+      <div class="step">
+        <div class="step-head"><h3>Read the board revision sticker</h3><label class="tick"><input type="checkbox" class="done" id="s0-rev">Done</label></div>
+        <p>On the bottom of the Nucleo: <code>MB1136 C-0x</code>. <strong>C-02 or later</strong> has the ST-LINK's 8 MHz clock wired to the F446, which step 2.3 uses.
+          <strong>C-01</strong> does not: then use the internal oscillator (see 2.3).</p>
+      </div>
+      <div class="step">
+        <div class="step-head"><h3>Update the ST-LINK once</h3><label class="tick"><input type="checkbox" class="done" id="s0-stlink">Done</label></div>
+        <p>Plug the Nucleo in by USB and accept CubeIDE's ST-LINK firmware upgrade if it asks.</p>
+      </div>
+      <div class="step">
+        <div class="step-head"><h3>Bring the lidar pin notes</h3><label class="tick"><input type="checkbox" class="done" id="s0-pins">Done</label></div>
+        <p>Pins identified with a multimeter, and the TX level measured, <strong>before</strong> anything is connected (spec Section 9). Never open the lidar: it holds a laser.</p>
+      </div>
+    </section>
+
+    <!-- 1 -->
+    <section id="pins">
+      <h2><span class="sn">1</span>Pins and wiring</h2>
+      <p class="note">Every pin is on the Arduino headers, so no morpho pins are needed. Positions follow UM1724 Table 19. Match them to the
+        CN and D labels printed on the board. Each signal assignment is confirmed in CubeMX's STM32F446 database (CAN1 on PB8/PB9 is AF9).</p>
+      <div class="legend" aria-hidden="true">
+        <span class="uart"><i></i>UART</span><span class="can"><i></i>CAN</span><span class="pwm"><i></i>PWM</span><span class="pwr"><i></i>3.3 V</span><span class="gnd"><i></i>Ground</span>
+      </div>
+      <div class="board">
+        <div class="hdr">
+          <div class="hdr-name">CN6 · power</div>
+          <ol class="pins">
+            <li><span class="pad"></span><span class="pn">1</span><span>NC</span><span></span></li>
+            <li><span class="pad"></span><span class="pn">2</span><span>IOREF</span><span></span></li>
+            <li><span class="pad"></span><span class="pn">3</span><span>RESET</span><span></span></li>
+            <li class="use pwr"><span class="pad"></span><span class="pn">4</span><span>+3.3V</span><span class="sig">transceiver 3V3</span></li>
+            <li><span class="pad"></span><span class="pn">5</span><span>+5V</span><span>output: never feed it</span></li>
+            <li class="use gnd"><span class="pad"></span><span class="pn">6</span><span>GND</span><span class="sig">transceiver + lidar GND</span></li>
+            <li><span class="pad"></span><span class="pn">7</span><span>GND</span><span></span></li>
+            <li><span class="pad"></span><span class="pn">8</span><span>VIN</span><span></span></li>
+          </ol>
+        </div>
+        <div class="hdr">
+          <div class="hdr-name">CN5 · digital (top)</div>
+          <ol class="pins">
+            <li class="use can"><span class="pad"></span><span class="pn">10</span><span>D15</span><span class="sig">PB8 · CAN1_RX ← R</span></li>
+            <li class="use can"><span class="pad"></span><span class="pn">9</span><span>D14</span><span class="sig">PB9 · CAN1_TX → D</span></li>
+            <li><span class="pad"></span><span class="pn">8</span><span>AREF</span><span></span></li>
+            <li><span class="pad"></span><span class="pn">7</span><span>GND</span><span></span></li>
+            <li><span class="pad"></span><span class="pn">6</span><span>D13</span><span>PA5 · LD2 LED</span></li>
+            <li><span class="pad"></span><span class="pn">5</span><span>D12</span><span>PA6</span></li>
+            <li><span class="pad"></span><span class="pn">4</span><span>D11</span><span>PA7</span></li>
+            <li><span class="pad"></span><span class="pn">3</span><span>D10</span><span>PB6</span></li>
+            <li><span class="pad"></span><span class="pn">2</span><span>D9</span><span>PC7</span></li>
+            <li><span class="pad"></span><span class="pn">1</span><span>D8</span><span>PA9 · USART1_TX, unused</span></li>
+          </ol>
+        </div>
+        <div class="hdr">
+          <div class="hdr-name">CN8 · analog</div>
+          <ol class="pins">
+            <li><span class="pad"></span><span class="pn">1</span><span>A0</span><span>PA0</span></li>
+            <li><span class="pad"></span><span class="pn">2</span><span>A1</span><span>PA1</span></li>
+            <li><span class="pad"></span><span class="pn">3</span><span>A2</span><span>PA4</span></li>
+            <li><span class="pad"></span><span class="pn">4</span><span>A3</span><span>PB0</span></li>
+            <li><span class="pad"></span><span class="pn">5</span><span>A4</span><span>PC1</span></li>
+            <li><span class="pad"></span><span class="pn">6</span><span>A5</span><span>PC0</span></li>
+          </ol>
+        </div>
+        <div class="hdr">
+          <div class="hdr-name">CN9 · digital (bottom)</div>
+          <ol class="pins">
+            <li><span class="pad"></span><span class="pn">8</span><span>D7</span><span>PA8</span></li>
+            <li><span class="pad"></span><span class="pn">7</span><span>D6</span><span>PB10</span></li>
+            <li class="use pwm"><span class="pad"></span><span class="pn">6</span><span>D5</span><span class="sig">PB4 · TIM3_CH1 → MOSFET gate</span></li>
+            <li><span class="pad"></span><span class="pn">5</span><span>D4</span><span>PB5</span></li>
+            <li><span class="pad"></span><span class="pn">4</span><span>D3</span><span>PB3 · SWO</span></li>
+            <li class="use uart"><span class="pad"></span><span class="pn">3</span><span>D2</span><span class="sig">PA10 · USART1_RX ← lidar TX</span></li>
+            <li><span class="pad"></span><span class="pn">2</span><span>D1</span><span>PA2 · ST-LINK serial</span></li>
+            <li><span class="pad"></span><span class="pn">1</span><span>D0</span><span>PA3 · ST-LINK serial</span></li>
+          </ol>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table class="grid">
+          <thead><tr><th>Signal</th><th>F446 pin</th><th>Header</th><th>Why this pin</th></tr></thead>
+          <tbody>
+            <tr><td>Lidar TX → USART1_RX</td><td class="m">PA10</td><td class="m">CN9-3 · D2</td><td>USART2 is taken by the ST-LINK serial port</td></tr>
+            <tr><td>Motor PWM → MOSFET gate (via resistor)</td><td class="m">PB4</td><td class="m">CN9-6 · D5</td><td>TIM3_CH1 on the Arduino header</td></tr>
+            <tr><td>CAN1_RX ← transceiver R / RXD</td><td class="m">PB8</td><td class="m">CN5-10 · D15</td><td>CAN1 alternate function AF9</td></tr>
+            <tr><td>CAN1_TX → transceiver D / TXD</td><td class="m">PB9</td><td class="m">CN5-9 · D14</td><td>CAN1 alternate function AF9</td></tr>
+            <tr><td>Transceiver 3V3 / GND</td><td class="m">+3.3V / GND</td><td class="m">CN6-4 / CN6-6</td><td>Nucleo 3.3 V regulator, 500 mA max</td></tr>
+            <tr><td>Logs and scan lines</td><td class="m">PA2 / PA3</td><td class="m">ST-LINK USB</td><td>USART2, the board's virtual COM port</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="warn"><strong>Bench power.</strong> The Nucleo runs from <strong>USB only</strong> (JP5 on U5V). The lidar (VCC and motor, up to about 1 A) runs from a
+        <strong>5 V bench supply</strong> through your power connector. <strong>Join the grounds.</strong> Never feed 5 V into the Nucleo while USB is plugged in.
+        On the robot it changes to E5V (CN7-6) with JP5 on E5V and no USB.</div>
+      <div class="warn"><strong>CAN on the bench.</strong> With only the F446 and can_stub on the bus, both are ends, so both transceivers keep their 120 Ω resistor.
+        Measure about 60 Ω between CANH and CANL with the power off.</div>
+    </section>
+
+    <!-- 2 -->
+    <section id="cubemx">
+      <h2><span class="sn">2</span>STM32CubeMX, step by step</h2>
+      <p class="note">Written for someone who has never used CubeMX. Every step says where to click, what to set, why it matters and what you should see afterwards.
+        Field names are copied from STM32CubeMX 6.18.1 on the group laptop; another version may word a few of them differently.
+        Use the standalone STM32CubeMX, because CubeIDE 2.x no longer contains it. Press <kbd>Ctrl</kbd>+<kbd>S</kbd> often: CubeMX does not save by itself.</p>
+
+      <div class="step">
+        <div class="step-head"><h3><span class="sn">2.0</span>How CubeMX works (read this once)</h3><label class="tick"><input type="checkbox" class="done" id="s2-0">Read</label></div>
+        <p>STM32CubeMX is a set-up program. With the mouse you choose which peripherals of the chip you use, which pins they go to, and their settings.
+          <strong>GENERATE CODE</strong> then writes the start-up C code for you (clock set-up, pin set-up, one init function per peripheral) and a CubeIDE project around it.
+          All your choices are stored in one file, <code>lidar_f446.ioc</code>. To change a setting later, change it in CubeMX and generate again. You never edit the generated set-up code by hand.</p>
+
+        <figure class="winmap" aria-label="Sketch of the STM32CubeMX window: 1 the tabs, 2 the Categories list, 3 the Mode panel, 4 the Configuration panel, 5 the Pinout view">
+          <div class="wm-tabs">
+            <span class="wm-n">1</span>
+            <span class="wm-tab is-on">Pinout &amp; Configuration</span><span class="wm-tab">Clock Configuration</span><span class="wm-tab">Project Manager</span><span class="wm-tab">Tools</span>
+          </div>
+          <div class="wm-body">
+            <div class="wm-pane wm-cats">
+              <span class="wm-n">2</span><span class="wm-h">Categories</span>
+              <ul>
+                <li class="grp">System Core</li><li>DMA</li><li>GPIO</li><li>NVIC</li><li class="on">RCC ✓</li><li class="on">SYS ✓</li>
+                <li class="grp">Timers</li><li>TIM3</li>
+                <li class="grp">Connectivity</li><li>CAN1</li><li class="sel">USART1</li><li class="on">USART2 ✓</li>
+                <li class="grp">Middleware and Software Packs</li><li>FREERTOS</li>
+              </ul>
+            </div>
+            <div class="wm-mid">
+              <div class="wm-pane">
+                <span class="wm-n">3</span><span class="wm-h">USART1 Mode and Configuration · Mode</span>
+                <div class="wm-field"><span>Mode</span><span class="wm-sel">Asynchronous ▾</span></div>
+                <div class="wm-field"><span>Hardware Flow Control (RS232)</span><span class="wm-sel">Disable ▾</span></div>
+              </div>
+              <div class="wm-pane">
+                <span class="wm-n">4</span><span class="wm-h">Configuration</span>
+                <div class="wm-ctabs"><span class="is-on">Parameter Settings</span><span>User Constants</span><span>NVIC Settings</span><span>DMA Settings</span><span>GPIO Settings</span></div>
+                <div class="wm-field"><span>Baud Rate</span><span class="wm-val">115200 Bits/s</span></div>
+                <div class="wm-field"><span>Word Length</span><span class="wm-val">8 Bits (including Parity)</span></div>
+                <div class="wm-field"><span>Parity</span><span class="wm-val">None</span></div>
+              </div>
+            </div>
+            <div class="wm-pane wm-pinout">
+              <span class="wm-n">5</span><span class="wm-h">Pinout view</span>
+              <div class="chip" aria-hidden="true">
+                <div class="chip-body">STM32F446RETx<br>LQFP64</div>
+                <i class="gp l" style="top:56px"></i><i class="gp l" style="top:64px"></i><i class="gp r" style="top:96px"></i>
+                <i class="gp b" style="left:88px"></i><i class="gp t" style="left:120px"></i><i class="op t" style="left:56px"></i>
+              </div>
+              <div class="wm-find">Find <span>PB8</span></div>
+              <div class="pinkey"><span style="--c: var(--ok)"><i></i>in use, set up</span><span style="--c: var(--can)"><i></i>assigned, peripheral not on</span><span style="--c: var(--pinfree)"><i></i>free</span></div>
+            </div>
+          </div>
+        </figure>
+        <ol class="list">
+          <li><strong>Tabs.</strong> You use the first three: <em>Pinout &amp; Configuration</em> for peripherals and pins, <em>Clock Configuration</em> for the clock (step 2.3), <em>Project Manager</em> for names and code options (step 2.10).</li>
+          <li><strong>Categories.</strong> Every peripheral of the F446, in groups. Click a name to open it. A green tick means it is switched on. A yellow warning sign means a pin it needs is already used by something else; hover over the name to read which.</li>
+          <li><strong>Mode panel.</strong> Switches the peripheral on and chooses how it works, for example <em>Asynchronous</em> for a serial port. This is what assigns its pins.</li>
+          <li><strong>Configuration panel.</strong> The peripheral's settings, in tabs. The steps below use <em>Parameter Settings</em>, <em>NVIC Settings</em>, <em>DMA Settings</em> and <em>GPIO Settings</em>.</li>
+          <li><strong>Pinout view.</strong> The chip seen from above, all 64 pins. Scroll to zoom, drag to move. Type a pin name such as <code>PB8</code> into the search box under the chip and it flashes.</li>
+        </ol>
+        <div class="explain"><span class="tag">Pins</span><div><p>Left-click a pin to see every function it can take, then click one. <em>Reset_State</em> frees the pin again. Right-click → <em>Enter User Label</em> gives it a name.
+          Most peripherals can use more than one set of pins and CubeMX picks the first free set. This project moves two of them (CAN1 and TIM3's channel 1) to pins on the Arduino headers.</p></div></div>
+        <div class="warn"><strong>The one rule about regenerating.</strong> Generated files contain comment pairs such as <code>/* USER CODE BEGIN Includes */</code> … <code>/* USER CODE END Includes */</code>.
+          When you generate again, CubeMX rewrites those files and keeps only what is between such a pair. Anything you typed elsewhere in them is lost. Files CubeMX didn't create, like our <code>app.c</code>, are never touched.</div>
+
+        <h4>Words you will meet</h4>
+        <dl class="gloss">
+          <dt>Peripheral</dt><dd>A hardware block inside the chip that does one job by itself: a serial port (USART), the CAN controller, a timer, DMA.</dd>
+          <dt>Pin function</dt><dd>Most pins can connect to several peripherals (ST calls these alternate functions). You choose one per pin.</dd>
+          <dt>HAL, handle</dt><dd>HAL is ST's C library; its functions start with <code>HAL_</code>. A handle (<code>huart1</code>, <code>hcan1</code>, <code>htim3</code>) is the variable that holds one peripheral's settings. Every HAL call takes one.</dd>
+          <dt>HSI, HSE, PLL</dt><dd>HSI is a 16 MHz oscillator inside the chip. HSE is a clock fed in from outside. The PLL multiplies a clock up to a higher frequency.</dd>
+          <dt>HCLK, APB1, APB2</dt><dd>HCLK is the CPU clock. Peripherals sit on two buses, APB1 and APB2, each with its own slower clock divided from HCLK.</dd>
+          <dt>Interrupt, NVIC</dt><dd>An interrupt makes the CPU pause and run a short function, the handler. The NVIC decides which interrupt runs first by its priority number: a smaller number is more urgent.</dd>
+          <dt>DMA</dt><dd>A copier in hardware: it moves data between a peripheral and memory without the CPU.</dd>
+          <dt>RTOS, thread</dt><dd>FreeRTOS lets the program run several loops (threads) side by side, switching between them by priority. CMSIS-RTOS2 is the standard set of function names (<code>osThreadNew</code>, <code>osDelay</code> …) the code calls it through.</dd>
+          <dt>Timebase</dt><dd>HAL's own millisecond counter, used by <code>HAL_Delay</code> and timeouts.</dd>
+          <dt>VCP</dt><dd>Virtual COM port. The ST-LINK chip on the Nucleo carries USART2 over the USB cable, so the laptop sees a COM port.</dd>
+        </dl>
+      </div>
+
+      <div class="step">
+        <div class="step-head"><h3><span class="sn">2.1</span>New project from the board, then save it</h3><label class="tick"><input type="checkbox" class="done" id="s2-1">Done</label></div>
+        <p class="where"><span>Home screen</span><span>ACCESS TO BOARD SELECTOR</span></p>
+        <ol class="list">
+          <li>Start STM32CubeMX. On the home screen, under <em>New Project</em>, click <strong>ACCESS TO BOARD SELECTOR</strong>. (<em>File → New Project</em>, then the <em>Board Selector</em> tab, does the same.)</li>
+          <li>In the <em>Commercial Part Number</em> box type <strong>NUCLEO-F446RE</strong>. Click the NUCLEO-F446RE row in the <em>Boards List</em>, then <strong>Start Project</strong> at the top right.</li>
+          <li>"Initialize all peripherals with their default Mode?" → <strong>Yes</strong>.</li>
+          <li>Open the <strong>Project Manager</strong> tab. Set <em>Project Name</em> <code>lidar_f446</code>, <em>Project Location</em> <code>D:\project1.2</code>, <em>Toolchain / IDE</em> <strong>STM32CubeIDE</strong>. Press <kbd>Ctrl</kbd>+<kbd>S</kbd>.
+            If a folder dialog opens instead, create and choose <code>D:\project1.2\lidar_f446</code>: CubeMX names the project after the folder.</li>
+          <li>Go back to the <strong>Pinout &amp; Configuration</strong> tab.</li>
+        </ol>
+        <div class="check"><span class="tag">You should see</span><div><p>The file <code>D:\project1.2\lidar_f446\lidar_f446.ioc</code> exists. In the chip view these pins are already green and labelled:
+          PA2 and PA3 (USART_TX, USART_RX), PA5 (LD2 [Green Led]), PC13 (B1 [Blue PushButton]), PA13 and PA14 (TMS, TCK), PH0 and PH1, PC14 and PC15.</p></div></div>
+        <div class="explain"><span class="tag">Why the board</span><div><p>The board preset knows the Nucleo's wiring: the green LED, the blue button, the USB serial port and the debug pins, already named.
+          <code>app.c</code> uses two of those names, <code>LD2_Pin</code> and <code>B1_Pin</code>, so don't rename or clear the labels on PA5 and PC13.
+          Starting from the MCU Selector would give a bare chip without them.</p></div></div>
+        <div class="warn"><strong>Check that B1 is on PC13.</strong> In our first project B1 ended up on <strong>PB13</strong>, and then a press never reaches the chip. To fix it:
+          PB13 → <em>Reset_State</em>; PC13 → <strong>GPIO_EXTI13</strong>; right-click PC13 → <em>Enter User Label</em> → <code>B1</code>;
+          then <em>System Core → GPIO</em>, PC13 row: <strong>External Interrupt Mode with Falling edge trigger detection</strong>, <strong>No pull-up and no pull-down</strong>
+          (the board has its own pull-up, and a press pulls the pin low).</div>
+      </div>
+
+      <div class="step">
+        <div class="step-head"><h3><span class="sn">2.2</span>System Core → SYS</h3><label class="tick"><input type="checkbox" class="done" id="s2-2">Done</label></div>
+        <p class="where"><span>Pinout &amp; Configuration</span><span>System Core</span><span>SYS</span></p>
+        <ol class="list">
+          <li><em>Debug</em>: check that it says <strong>Serial Wire</strong>. The preset sets it. If it shows a JTAG or Trace option, change it.</li>
+          <li><em>Timebase Source</em>: change <strong>SysTick</strong> to <strong>TIM6</strong>.</li>
+        </ol>
+        <div class="sheet-wrap"><table class="sheet"><tbody>
+          <tr><td>Debug</td><td class="v">Serial Wire</td><td class="why">JTAG would take PB4 (its reset line), and the motor needs PB4</td></tr>
+          <tr><td>Timebase Source</td><td class="v">TIM6</td><td class="why">FreeRTOS takes SysTick</td></tr>
+        </tbody></table></div>
+        <div class="explain"><span class="tag">Why</span><div>
+          <p><strong>Debug</strong> is how the ST-LINK on the board programs and debugs the F446. Serial Wire needs only PA13 and PA14. The JTAG options also take PB4, which drives our motor.</p>
+          <p><strong>Timebase</strong>: HAL counts milliseconds for <code>HAL_Delay</code> and its timeouts, and by default it uses the SysTick timer. FreeRTOS needs SysTick for its own tick, so HAL gets TIM6, a simple timer nothing else uses.</p>
+        </div></div>
+        <div class="check"><span class="tag">You should see</span><div><p>PA13 and PA14 green. PB4 grey (free). PB3 may keep its label SWO; Serial Wire doesn't use it, so leave it or click PB3 → <em>Reset_State</em>.</p></div></div>
+        <div class="warn"><strong>Skipped the timebase?</strong> At GENERATE CODE, CubeMX then warns that HAL should not use SysTick together with FreeRTOS. Come back here and pick TIM6.</div>
+        <div class="warn"><strong>PA0 must stay free.</strong> If PA0 shows <em>SYS_WKUP0</em> (a wake-up pin), it was set by a stray click, as happened once on this project. Left-click PA0 → <em>Reset_State</em>.</div>
+      </div>
+
+      <div class="step">
+        <div class="step-head"><h3><span class="sn">2.3</span>The clock: RCC, then the Clock Configuration tab</h3><label class="tick"><input type="checkbox" class="done" id="s2-3">Done</label></div>
+        <p>Everything in the chip runs from one clock, divided down for each part. The CAN bit rate, the lidar's baud rate and the PWM frequency are all counted from it, so it must be fast and accurate.</p>
+        <p class="where"><span>Pinout &amp; Configuration</span><span>System Core</span><span>RCC</span></p>
+        <ol class="list">
+          <li><em>High Speed Clock (HSE)</em>: change <strong>Crystal/Ceramic Resonator</strong> (the preset's choice) to <strong>BYPASS Clock Source</strong>.</li>
+          <li><em>Low Speed Clock (LSE)</em>: <strong>Disable</strong>. That 32.768 kHz clock is for the real-time clock, which this project doesn't use.</li>
+        </ol>
+        <p class="where"><span>Clock Configuration</span></p>
+        <p class="note">The diagram reads left to right: the clock sources, the PLL that multiplies, the <em>System Clock Mux</em> that picks the CPU clock, then the dividers for each bus.</p>
+        <ol class="list" start="3">
+          <li>Far left, the <em>Input frequency</em> box next to HSE must read <strong>8</strong> (MHz). The preset already has 8.</li>
+          <li><em>PLL Source Mux</em>: click the <strong>HSE</strong> input.</li>
+          <li><em>System Clock Mux</em>: <strong>PLLCLK</strong>. The preset already selects it.</li>
+          <li>Click into the <em>HCLK (MHz)</em> box, type <strong>180</strong> and press <kbd>Enter</kbd>. CubeMX works out the PLL and the dividers by itself.</li>
+          <li>Compare with the picture below. No box may be red: red means a value is above that part's limit, and hovering over it tells you which.</li>
+        </ol>
+        <div class="clk" role="img" aria-label="Clock tree after this step: 8 MHz from the ST-LINK into HSE bypass, the PLL makes 180 MHz for the CPU; APB1 runs at 45 MHz for CAN1 and USART2, APB1 timers at 90 MHz for TIM3 and TIM6, APB2 at 90 MHz for USART1">
+          <div class="clk-row">
+            <div class="clk-box"><span class="k">ST-LINK clock out</span><span class="v">8 MHz</span></div><span class="clk-arr">→</span>
+            <div class="clk-box"><span class="k">HSE · bypass</span><span class="v">8 MHz</span><span class="u">pin PH0</span></div><span class="clk-arr">→</span>
+            <div class="clk-box"><span class="k">PLL</span><span class="v">180 MHz</span></div><span class="clk-arr">→</span>
+            <div class="clk-box main"><span class="k">SYSCLK = HCLK</span><span class="v">180 MHz</span><span class="u">CPU, memory, DMA</span></div>
+          </div>
+          <div class="clk-buses">
+            <div class="clk-box"><span class="k">APB1 · ÷4</span><span class="v">45 MHz</span><span class="u">CAN1, USART2</span></div>
+            <div class="clk-box"><span class="k">APB1 timer clocks · ×2</span><span class="v">90 MHz</span><span class="u">TIM3 (motor PWM), TIM6 (HAL tick)</span></div>
+            <div class="clk-box"><span class="k">APB2 · ÷2</span><span class="v">90 MHz</span><span class="u">USART1 (lidar)</span></div>
+          </div>
+        </div>
+        <div class="sheet-wrap"><table class="sheet"><tbody>
+          <tr><td>RCC → High Speed Clock (HSE)</td><td class="v">BYPASS Clock Source</td><td class="why">the 8 MHz comes from the ST-LINK; there is no crystal</td></tr>
+          <tr><td>RCC → Low Speed Clock (LSE)</td><td class="v">Disable</td><td class="why">not used</td></tr>
+          <tr><td>Input frequency (HSE)</td><td class="v">8 MHz</td><td></td></tr>
+          <tr><td>PLL Source Mux</td><td class="v">HSE</td><td></td></tr>
+          <tr><td>System Clock Mux</td><td class="v">PLLCLK</td><td></td></tr>
+          <tr><td>HCLK (MHz) box</td><td class="v">180 ↵</td><td class="why">type it and press Enter; CubeMX solves the rest</td></tr>
+          <tr><td>Check</td><td class="v">APB1 45 · APB1 timers 90 · APB2 90</td><td class="why">CAN and PWM values below assume these</td></tr>
+        </tbody></table></div>
+        <div class="explain"><span class="tag">Why</span><div>
+          <p>The preset runs at 84 MHz from HSI, the RC oscillator inside the chip. HSI is only about 1 % accurate, and two CAN nodes with these settings must agree to within about 0.3 %.</p>
+          <p>The Nucleo has no crystal for the F446. The ST-LINK chip next to it has one, and on board revision C-02 or later its 8 MHz output is wired to the F446's PH0.
+            <em>BYPASS</em> means "take this ready-made clock as it is". <em>Crystal</em> would try to drive a crystal that isn't there, and the board would stop at start-up.
+            180 MHz is the F446's maximum, which leaves the most time for the scan maths.</p>
+        </div></div>
+        <div class="check"><span class="tag">You should see</span><div><p>PH0 green (RCC_OSC_IN); PH1, PC14 and PC15 free. Optional: <em>RCC → Parameter Settings</em> now shows <em>Flash Latency(WS)</em> 5 WS (6 CPU cycle), <em>Power Regulator Voltage Scale</em> 1 and <em>Power Over Drive</em> Enabled.
+          CubeMX set these itself, because flash memory needs extra wait cycles and the core a higher voltage at 180 MHz.</p></div></div>
+        <div class="warn"><strong>Board C-01 only</strong> (see step 0): leave HSE on Disable, set <em>PLL Source Mux</em> to HSI, still type 180, and note it in the report, because CAN timing is then less certain.</div>
+      </div>
+
+      <div class="step">
+        <div class="step-head"><h3><span class="sn">2.4</span>Connectivity → USART2 (check only)</h3><label class="tick"><input type="checkbox" class="done" id="s2-4">Done</label></div>
+        <p class="where"><span>Pinout &amp; Configuration</span><span>Connectivity</span><span>USART2</span></p>
+        <p>Nothing to change. Open it and check these values.</p>
+        <div class="sheet-wrap"><table class="sheet"><tbody>
+          <tr><td>Mode</td><td class="v">Asynchronous</td><td></td></tr>
+          <tr><td>Baud Rate</td><td class="v">115200 Bits/s</td><td class="why">your serial monitor uses the same</td></tr>
+          <tr><td>Word Length · Parity · Stop Bits</td><td class="v">8 Bits (including Parity) · None · 1</td><td></td></tr>
+          <tr><td>Pins</td><td class="v">PA2 USART2_TX · PA3 USART2_RX</td><td></td></tr>
+        </tbody></table></div>
+        <div class="explain"><span class="tag">Why</span><div><p>This is the virtual COM port. Your <code>printf</code> output and the scan lines for <code>scan_viewer.py</code> come out here, over the same USB cable you program with.
+          CubeMX recalculates its baud-rate divider for the new 45 MHz APB1 clock by itself.</p></div></div>
+      </div>
+
+      <div class="step">
+        <div class="step-head"><h3><span class="sn">2.5</span>Connectivity → USART1 (the lidar)</h3><label class="tick"><input type="checkbox" class="done" id="s2-5">Done</label></div>
+        <p>The lidar sends about 9,900 bytes a second (450 packets of 22 bytes) at 115200 baud, without pause, on one wire. USART1 receives them.
+          DMA writes each byte into a 512-byte buffer in RAM by itself, and <em>Circular</em> mode makes it wrap back to the start of the buffer forever.
+          The code reads the buffer when the DMA reports "half full" or "full", or when the line goes quiet between bursts (the idle-line event, which needs the USART1 interrupt).</p>
+        <p class="where"><span>Pinout &amp; Configuration</span><span>Connectivity</span><span>USART1</span></p>
+        <ol class="list">
+          <li>Mode panel: <em>Mode</em> <strong>Asynchronous</strong>, <em>Hardware Flow Control (RS232)</em> Disable.</li>
+          <li>In the chip view, check that <strong>PA10 = USART1_RX</strong> and <strong>PA9 = USART1_TX</strong> are green. If CubeMX chose PB7/PB6 instead, click PA10 → USART1_RX and PA9 → USART1_TX.</li>
+          <li><em>Parameter Settings</em> tab: the values in the table.</li>
+          <li><em>DMA Settings</em> tab: click <strong>Add</strong>. In the new row, open the <em>DMA Request</em> list and choose <strong>USART1_RX</strong>.
+            Then click that row and, in <em>DMA Request Settings</em> underneath, set <em>Mode</em> to <strong>Circular</strong> and check the rest against the table.</li>
+          <li><em>NVIC Settings</em> tab: tick <strong>USART1 global interrupt</strong>.</li>
+          <li><em>GPIO Settings</em> tab: click the PA10 row and set <em>GPIO Pull-up/Pull-down</em> to <strong>Pull-up</strong>.</li>
+        </ol>
+        <div class="sheet-wrap"><table class="sheet"><tbody>
+          <tr><td>Baud Rate</td><td class="v">115200 Bits/s</td><td class="why">the LDS02RR's fixed rate</td></tr>
+          <tr><td>Word Length · Parity · Stop Bits</td><td class="v">8 Bits (including Parity) · None · 1</td><td></td></tr>
+          <tr><td>Data Direction · Over Sampling</td><td class="v">Receive and Transmit · 16 Samples</td><td class="why">defaults; PA9 stays unconnected</td></tr>
+          <tr><td>DMA Request · Stream</td><td class="v">USART1_RX · DMA2 Stream 2</td><td class="why">Stream 5 also works</td></tr>
+          <tr><td>Direction · Priority</td><td class="v">Peripheral To Memory · Low</td><td class="why">filled in by CubeMX</td></tr>
+          <tr><td>DMA Request Settings → Mode</td><td class="v">Circular</td><td class="why">the default, Normal, stops after one buffer</td></tr>
+          <tr><td>Increment Address</td><td class="v">Memory ✓ · Peripheral ☐</td><td class="why">each byte goes to the next buffer slot</td></tr>
+          <tr><td>Data Width · Use Fifo</td><td class="v">Byte · Byte · Fifo ☐</td><td></td></tr>
+          <tr><td>NVIC Settings</td><td class="v">USART1 global interrupt ✓</td><td class="why">the idle-line event needs it</td></tr>
+          <tr><td>GPIO Settings → PA10</td><td class="v">Pull-up</td><td class="why">an unplugged lidar line idles high instead of picking up noise</td></tr>
+        </tbody></table></div>
+        <div class="check"><span class="tag">You should see</span><div><p>One row in the DMA table: USART1_RX, DMA2 Stream 2, Peripheral To Memory. Two ticks on the NVIC tab: <em>DMA2 stream2 global interrupt</em> (CubeMX adds it) and <em>USART1 global interrupt</em>.</p></div></div>
+        <div class="warn"><strong>Common mistake:</strong> leaving the DMA <em>Mode</em> on Normal. Reception then stops after the first 512 bytes, and the packet count drops to 0 after a moment.</div>
+      </div>
+
+      <div class="step">
+        <div class="step-head"><h3><span class="sn">2.6</span>Connectivity → CAN1</h3><label class="tick"><input type="checkbox" class="done" id="s2-6">Done</label></div>
+        <p>CAN is the two-wire bus the three boards share. CAN1 inside the F446 builds, sends and checks the frames. The SN65HVD230 transceiver turns its logic-level TX and RX pins into the bus wires CANH and CANL.
+          Every node must use the same bit rate, 500 kbit/s here (can_stub uses it too).</p>
+        <p class="where"><span>Pinout &amp; Configuration</span><span>Connectivity</span><span>CAN1</span></p>
+        <ol class="list">
+          <li>Mode panel: tick <strong>Activated</strong>. CubeMX puts CAN1 on PA11/PA12.</li>
+          <li>Move it: in the chip view, click <strong>PB8 → CAN1_RX</strong>, then <strong>PB9 → CAN1_TX</strong>. PA11 and PA12 turn grey. (Type the pin name into the search box under the chip if you can't find it.)</li>
+          <li><em>Parameter Settings</em> tab, <em>Bit Timings Parameters</em>: set the first four rows of the table. Then read the three grey rows CubeMX calculates; they must match.</li>
+          <li>Same tab: <em>Basic Parameters</em> and <em>Advanced Parameters</em> as in the table.</li>
+          <li><em>NVIC Settings</em> tab: tick <strong>CAN1 RX0 interrupt</strong> only.</li>
+        </ol>
+        <div class="bit" role="img" aria-label="One CAN bit is 18 time quanta: 1 for sync, 15 in bit segment 1, 2 in bit segment 2. The receiver samples after 16 quanta, at 88.9 percent of the bit.">
+          <div class="bit-row">
+            <span class="bit-sp"><span>sample point · 88.9 %</span></span>
+            <i class="sync"></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i class="bs2"></i><i class="bs2"></i>
+          </div>
+          <div class="bit-lab"><span style="grid-column: 1 / 2">S</span><span style="grid-column: 2 / 17">Bit Segment 1 · 15 tq</span><span style="grid-column: 17 / 19">2 tq</span></div>
+          <p class="bit-cap">45 MHz ÷ prescaler 5 = 9 MHz, so 1 time quantum (tq) = 111.1 ns. One bit = 1 + 15 + 2 = 18 tq = 2.000 µs, which is 500 kbit/s.</p>
+        </div>
+        <div class="sheet-wrap"><table class="sheet"><tbody>
+          <tr><td>Prescaler (for Time Quantum)</td><td class="v">5</td><td></td></tr>
+          <tr><td>Time Quanta in Bit Segment 1</td><td class="v">15 Times</td><td></td></tr>
+          <tr><td>Time Quanta in Bit Segment 2</td><td class="v">2 Times</td><td></td></tr>
+          <tr><td>ReSynchronization Jump Width</td><td class="v">1 Time</td><td></td></tr>
+          <tr><td>Time Quantum (grey)</td><td class="v">111.11 ns</td><td class="why">calculated by CubeMX</td></tr>
+          <tr><td>Time for one Bit (grey)</td><td class="v">2000 ns</td><td class="why">calculated</td></tr>
+          <tr><td>Baud Rate (grey)</td><td class="v">500000 bit/s</td><td class="why">calculated; must read exactly this</td></tr>
+          <tr><td>Time Triggered Communication Mode</td><td class="v">Disable</td><td></td></tr>
+          <tr><td>Automatic Bus-Off Management</td><td class="v">Enable</td><td class="why">after a burst of errors the node rejoins the bus by itself</td></tr>
+          <tr><td>Automatic Wake-Up Mode</td><td class="v">Disable</td><td></td></tr>
+          <tr><td>Automatic Retransmission</td><td class="v">Enable</td><td class="why">a frame nobody acknowledged is sent again</td></tr>
+          <tr><td>Receive Fifo Locked Mode</td><td class="v">Disable</td><td></td></tr>
+          <tr><td>Transmit Fifo Priority</td><td class="v">Disable</td><td class="why">lowest ID leaves first, so LIDAR_STATUS (0x280) beats SCAN_DATA (0x380)</td></tr>
+          <tr><td>Operating Mode</td><td class="v">Normal</td><td class="why">Loopback only for test T1</td></tr>
+          <tr><td>NVIC Settings</td><td class="v">CAN1 RX0 interrupt ✓</td><td class="why">TX, RX1 and SCE stay unticked</td></tr>
+        </tbody></table></div>
+        <div class="explain"><span class="tag">Filters</span><div><p>There are no filter settings here. <code>app.c</code> sets the receive filter in code (<code>can_start</code>). It accepts every ID, and the receive callback picks the frames it needs (SCAN_CMD, ODOM).</p></div></div>
+        <div class="check"><span class="tag">You should see</span><div><p>Baud Rate 500000 bit/s. PB8 and PB9 green. CAN1 has a green tick in the list.</p></div></div>
+        <div class="warn"><strong>Baud Rate not 500000?</strong> Then APB1 isn't 45 MHz. Go back to step 2.3 rather than changing the prescaler.</div>
+      </div>
+
+      <div class="step">
+        <div class="step-head"><h3><span class="sn">2.7</span>Timers → TIM3 (lidar motor PWM)</h3><label class="tick"><input type="checkbox" class="done" id="s2-7">Done</label></div>
+        <p>PWM switches the motor's MOSFET on and off 10,000 times a second. The share of time it is on (the duty) sets the motor's average voltage, and so its speed.
+          TIM3 counts 0, 1, … 8999 at 90 MHz and starts again: 9000 counts take 100 µs, which is 10 kHz. The pin is high while the count is below <em>Pulse</em>, so duty = Pulse ÷ 9000. The spin thread changes Pulse while it runs.</p>
+        <p class="where"><span>Pinout &amp; Configuration</span><span>Timers</span><span>TIM3</span></p>
+        <ol class="list">
+          <li>Mode panel: <em>Clock Source</em> <strong>Internal Clock</strong>, <em>Channel1</em> <strong>PWM Generation CH1</strong>. Leave Channel2 to Channel4 on Disable.</li>
+          <li>CubeMX puts TIM3_CH1 on PA6. Click <strong>PB4 → TIM3_CH1</strong>, and PA6 turns grey.</li>
+          <li><em>Parameter Settings</em> tab: <em>Counter Settings</em> and <em>PWM Generation Channel 1</em> as in the table.</li>
+        </ol>
+        <div class="sheet-wrap"><table class="sheet"><tbody>
+          <tr><td>Prescaler (PSC)</td><td class="v">0</td><td class="why">count at the full 90 MHz</td></tr>
+          <tr><td>Counter Mode</td><td class="v">Up</td><td></td></tr>
+          <tr><td>Counter Period (AutoReload Register)</td><td class="v">8999</td><td class="why">90 MHz / 9000 = 10 kHz, "several kilohertz" in spec Table 2</td></tr>
+          <tr><td>Internal Clock Division · auto-reload preload</td><td class="v">No Division · Enable</td><td></td></tr>
+          <tr><td>PWM mode · Pulse</td><td class="v">PWM mode 1 · 0</td><td class="why">Pulse 0: the motor stays off until the code starts it</td></tr>
+          <tr><td>Output compare preload · Fast Mode</td><td class="v">Enable · Disable</td><td></td></tr>
+          <tr><td>CH Polarity</td><td class="v">High</td><td class="why">high = MOSFET on = motor on</td></tr>
+        </tbody></table></div>
+        <div class="check"><span class="tag">You should see</span><div><p>PB4 green with TIM3_CH1. With the 10 kΩ gate pull-down on your board, the motor also stays off during reset and while flashing.</p></div></div>
+        <div class="warn"><strong>PB4 offers SYS_JTRST instead of TIM3_CH1?</strong> Debug in step 2.2 is set to a JTAG option. Set it to Serial Wire.</div>
+      </div>
+
+      <div class="step">
+        <div class="step-head"><h3><span class="sn">2.8</span>Middleware → FREERTOS</h3><label class="tick"><input type="checkbox" class="done" id="s2-8">Done</label></div>
+        <p>The firmware is four loops that must all keep running: lidar_rx, spin, status and scan. FreeRTOS switches between them, always running the most urgent one that has work, while the others sleep until their time comes or their data arrives.</p>
+        <p class="where"><span>Pinout &amp; Configuration</span><span>Middleware and Software Packs</span><span>FREERTOS</span></p>
+        <ol class="list">
+          <li>Mode panel: <em>Interface</em> <strong>CMSIS_V2</strong>. A row of settings tabs appears below.</li>
+          <li><em>Config parameters</em> tab: the values in the table. Most are already right; you change <em>TOTAL_HEAP_SIZE</em> and <em>CHECK_FOR_STACK_OVERFLOW</em>.</li>
+          <li><em>Include parameters</em> tab: check that <em>uxTaskGetStackHighWaterMark</em> reads <strong>Enabled</strong>. It already does in CubeMX 6.18.1.</li>
+          <li><em>Advanced settings</em> tab, <em>Newlib settings</em>: <em>USE_NEWLIB_REENTRANT</em> <strong>Enabled</strong>. If CubeMX shows a note about it, read it and click OK.</li>
+          <li><em>Tasks and Queues</em> tab: one task, <code>defaultTask</code>, is listed. Leave it.</li>
+        </ol>
+        <div class="sheet-wrap"><table class="sheet"><tbody>
+          <tr><td>Interface</td><td class="v">CMSIS_V2</td><td class="why">required by SYS-1</td></tr>
+          <tr><td>TICK_RATE_HZ</td><td class="v">1000</td><td class="why">default; 1 tick = 1 ms</td></tr>
+          <tr><td>USE_MUTEXES · USE_RECURSIVE_MUTEXES</td><td class="v">Enabled · Enabled</td><td class="why">defaults; the log mutex is recursive</td></tr>
+          <tr><td>TOTAL_HEAP_SIZE</td><td class="v">32768</td><td class="why">default is 15360; every thread stack, queue and mutex comes from it</td></tr>
+          <tr><td>CHECK_FOR_STACK_OVERFLOW</td><td class="v">Option2</td><td class="why">a thread that overruns its stack stops in a hook in freertos.c instead of corrupting memory</td></tr>
+          <tr><td>LIBRARY_MAX_SYSCALL_INTERRUPT_PRIORITY</td><td class="v">5</td><td class="why">default, leave it: the limit used in step 2.9</td></tr>
+          <tr><td>uxTaskGetStackHighWaterMark</td><td class="v">Enabled</td><td class="why">default in 6.18.1; to measure how much stack each thread uses</td></tr>
+          <tr><td>USE_NEWLIB_REENTRANT</td><td class="v">Enabled</td><td class="why">printf from several threads</td></tr>
+          <tr><td>Tasks and Queues</td><td class="v">keep defaultTask</td><td class="why">our threads are created in code</td></tr>
+        </tbody></table></div>
+        <div class="explain"><span class="tag">Why</span><div><p>CMSIS-RTOS2 (<em>CMSIS_V2</em>) is the standard set of function names the code calls FreeRTOS through: <code>osThreadNew</code>, <code>osDelayUntil</code>, <code>osMessageQueuePut</code>. The F446 has 128 KB of RAM, so a 32 KB heap leaves plenty for the rest.</p></div></div>
+        <div class="check"><span class="tag">You should see</span><div><p>In <em>System Core → NVIC</em>, <em>Priority Group</em> now reads "4 bits for pre-emption priority 0 bits for subpriority". FreeRTOS needs that.</p></div></div>
+      </div>
+
+      <div class="step">
+        <div class="step-head"><h3><span class="sn">2.9</span>System Core → NVIC (interrupt priorities)</h3><label class="tick"><input type="checkbox" class="done" id="s2-9">Done</label></div>
+        <p>The NVIC decides which interrupt runs first by its <em>preemption priority</em>: 0 is the most urgent, 15 the least. FreeRTOS adds one rule: an interrupt that calls an RTOS function must have a priority number of <strong>5 or more</strong>, so that it is never more urgent than the kernel.
+          All four of ours call one, because each wakes a thread. Break the rule and the board hard-faults at random, sometimes only after minutes.</p>
+        <p class="where"><span>Pinout &amp; Configuration</span><span>System Core</span><span>NVIC</span><span>NVIC tab</span></p>
+        <ol class="list">
+          <li>The middle panel has two tabs, <em>NVIC</em> and <em>Code generation</em>. Stay on <strong>NVIC</strong> and leave <em>Code generation</em> alone.</li>
+          <li>At the top, <em>Priority Group</em> must read <strong>4 bits for pre-emption priority 0 bits for subpriority</strong>. Leave it.</li>
+          <li>The table has the columns <em>NVIC Interrupt Table · Enabled · Preemption Priority · Sub Priority · Uses FreeRTOS functions</em>.
+            To find a row, type part of its name (for example <code>CAN</code>) in the search box above the table.</li>
+          <li>For each interrupt in the table below: tick <em>Enabled</em>, tick <em>Uses FreeRTOS functions</em> if it isn't, then click the number under
+            <em>Preemption Priority</em> and pick the value from the list. <em>Sub Priority</em> stays 0.</li>
+          <li>In practice that is two changes: <strong>CAN1 RX0 interrupt 5 → 6</strong> (CubeMX gives it 5), and <strong>EXTI line[15:10] interrupts</strong>: tick Enabled, priority <strong>10</strong>.
+            DMA2 stream2 and USART1 are already 5.</li>
+          <li>Leave every other row as CubeMX set it (System tick timer, PendSV and the TIM6 time base belong to FreeRTOS and HAL). Press <kbd>Ctrl</kbd>+<kbd>S</kbd>.</li>
+        </ol>
+        <div class="sheet-wrap"><table class="sheet">
+          <thead><tr><th>Interrupt</th><th>Priority</th><th></th></tr></thead>
+          <tbody>
+          <tr><td>DMA2 stream2 global interrupt</td><td class="v">5</td><td class="why">the DMA half/full events: a late one loses lidar bytes, and a lost byte costs a whole packet</td></tr>
+          <tr><td>USART1 global interrupt</td><td class="v">5</td><td class="why">the idle-line event</td></tr>
+          <tr><td>CAN1 RX0 interrupt</td><td class="v">6</td><td class="why">the 3-frame hardware FIFO lets it wait a little</td></tr>
+          <tr><td>EXTI line[15:10] interrupts</td><td class="v">10</td><td class="why">B1, the bench "print a scan" button. Off in the preset: tick Enabled</td></tr>
+          <tr><td>TIM6 global interrupt and DAC1, DAC2 underrun error interrupts</td><td class="v">leave</td><td class="why">HAL's time base</td></tr>
+        </tbody></table></div>
+        <div class="check"><span class="tag">You should see</span><div><p>Four rows enabled with 5, 5, 6 and 10. While <em>Uses FreeRTOS functions</em> is ticked, CubeMX only offers 5 to 15, which keeps you inside the rule.</p></div></div>
+        <div class="warn"><strong>No EXTI line[15:10] row?</strong> PC13 isn't set to GPIO_EXTI13. Fix the button first (box at the end of step 2.1).</div>
+        <p class="note">CAO-L-3 asks you to justify this order, and OPT-10 tries the opposite one.</p>
+      </div>
+
+      <div class="step">
+        <div class="step-head"><h3><span class="sn">2.10</span>Project Manager, then Generate</h3><label class="tick"><input type="checkbox" class="done" id="s2-10">Done</label></div>
+        <p class="where"><span>Project Manager</span></p>
+        <p>The tab has three sub-tabs down its left side: <em>Project</em>, <em>Code Generator</em> and <em>Advanced Settings</em>.</p>
+        <ol class="list">
+          <li><em>Project</em> sub-tab, <em>Project Settings</em>: check the name, location and IDE from step 2.1, and tick <em>Generate Under Root</em>.</li>
+          <li>Same sub-tab, <em>Linker Settings</em>: <em>Minimum Heap Size</em> <code>0x200</code> → <strong>0x1000</strong> (4096 bytes), <em>Minimum Stack Size</em> <code>0x400</code> → <strong>0x800</strong> (2048 bytes).
+            Select the old value, type the new one, press <kbd>Enter</kbd>.</li>
+          <li>Same sub-tab, <em>Thread-safe Settings</em>: tick <strong>Enable multi-threaded support</strong> and leave <em>Thread-safe Locking Strategy</em> on <strong>Default</strong>.</li>
+          <li>Same sub-tab, <em>Mcu and Firmware Package</em>: the F4 package from step 0 must be shown (STM32Cube FW_F4 V1.28 or newer; V1.28.3 on the group laptop). If it is empty, do step 0 first.</li>
+          <li><em>Code Generator</em> sub-tab: <strong>Copy only the necessary library files</strong>. Under <em>Generated files</em>, tick <strong>Generate peripheral initialization as a pair of '.c/.h' files per peripheral</strong>
+            (off by default). Keep <em>Keep User Code when re-generating</em> and <em>Delete previously generated files when not re-generated</em> ticked. Leave both <em>HAL Settings</em> boxes unticked.</li>
+          <li><em>Advanced Settings</em> sub-tab: every driver on <strong>HAL</strong>. In <em>Generated Function Calls</em>, <strong>MX_DMA_Init must be above MX_USART1_UART_Init</strong>
+            (on our project it already was: 3rd and 7th). If it isn't, click MX_DMA_Init and move it up with the arrow beside the list. Leave <em>Do Not Generate Function Call</em> unticked,
+            and <em>Register Callback</em> on DISABLE for every peripheral.</li>
+          <li><kbd>Ctrl</kbd>+<kbd>S</kbd>, then <strong>GENERATE CODE</strong> at the top right. If a note about newlib or thread safety pops up, read it and click OK.</li>
+          <li>When "The Code is successfully generated" appears, click <em>Close</em> (or <em>Open Folder</em> to look). Don't use <em>Open Project</em>: section 3 imports the project into CubeIDE 2.3.</li>
+        </ol>
+        <div class="sheet-wrap"><table class="sheet"><tbody>
+          <tr><td>Project → Name · Location</td><td class="v">lidar_f446 · D:\project1.2</td><td></td></tr>
+          <tr><td>Project → Toolchain / IDE</td><td class="v">STM32CubeIDE</td><td class="why">Generate Under Root ticked</td></tr>
+          <tr><td>Project → Minimum Heap · Stack</td><td class="v">0x1000 · 0x800</td><td class="why">defaults 0x200 · 0x400 are too small: printf needs heap; interrupts use the main stack</td></tr>
+          <tr><td>Project → Thread-safe Settings</td><td class="v">Enable multi-threaded support · Default</td><td class="why">malloc and printf safe from several threads; generated as strategy 4 (FreeRTOS) in <code>Core\ThreadSafe\</code></td></tr>
+          <tr><td>Code Generator → library files</td><td class="v">Copy only the necessary library files</td><td class="why">the folder then holds everything it needs, so a teammate can open a copy</td></tr>
+          <tr><td>Code Generator → Generated files</td><td class="v">pair of .c/.h per peripheral ✓</td><td class="why">app.c includes usart.h, can.h and tim.h; keep "Keep User Code when re-generating" ticked</td></tr>
+          <tr><td>Advanced → Generated Function Calls</td><td class="v">MX_DMA_Init above MX_USART1_UART_Init</td><td class="why">otherwise DMA reception silently never starts</td></tr>
+          <tr><td>Advanced → Register Callback</td><td class="v">DISABLE (all)</td><td class="why">app.c's <code>HAL_…Callback</code> functions are called only this way</td></tr>
+        </tbody></table></div>
+        <div class="exp"><span class="tag">What you should find in D:\project1.2\lidar_f446 (as generated on 23 Nov)</span>
+<pre class="term">lidar_f446.ioc              <span class="dim">your CubeMX settings</span>
+.project  .cproject         <span class="dim">the CubeIDE project (section 3 imports it)</span>
+Core\Inc\                   <span class="dim">main.h  usart.h  can.h  tim.h  dma.h  gpio.h  FreeRTOSConfig.h  stm32f4xx_hal_conf.h  stm32f4xx_it.h</span>
+Core\Src\                   <span class="dim">main.c  freertos.c  usart.c  can.c  tim.c  dma.c  gpio.c  stm32f4xx_it.c  stm32f4xx_hal_msp.c
+                            stm32f4xx_hal_timebase_tim.c  syscalls.c  sysmem.c  system_stm32f4xx.c</span>
+Core\Startup\               <span class="dim">startup_stm32f446retx.s</span>
+Core\ThreadSafe\            <span class="dim">newlib_lock_glue.c  stm32_lock.h  (from Thread-safe Settings)</span>
+Drivers\                    <span class="dim">ST's HAL and CMSIS</span>
+Middlewares\Third_Party\FreeRTOS\
+STM32F446RETX_FLASH.ld      <span class="dim">linker script (the one the build uses)</span>
+STM32F446RETX_RAM.ld        <span class="dim">linker script for running from RAM, not used</span></pre></div>
+        <div class="warn"><strong>Read any warning list at GENERATE CODE.</strong> A note about SysTick means step 2.2 wasn't done. A request to download a package means step 0 wasn't done, and it needs internet.</div>
+      </div>
+
+      <div class="step">
+        <div class="step-head"><h3><span class="sn">2.11</span>Last check, and how to change things later</h3><label class="tick"><input type="checkbox" class="done" id="s2-11">Done</label></div>
+        <p>In the <em>Pinout view</em>, these pins should be green:</p>
+        <div class="table-wrap">
+          <table class="grid">
+            <thead><tr><th>Pin</th><th>Shown as</th><th>Header</th><th>For</th></tr></thead>
+            <tbody>
+              <tr><td class="m">PA2 · PA3</td><td class="m">USART2_TX · USART2_RX</td><td class="m">ST-LINK USB</td><td>logs and scan lines</td></tr>
+              <tr><td class="m">PA5</td><td class="m">GPIO_Output · LD2</td><td class="m">on board</td><td>1 Hz "alive" blink</td></tr>
+              <tr><td class="m">PC13</td><td class="m">GPIO_EXTI13 · B1</td><td class="m">on board</td><td>print a scan</td></tr>
+              <tr><td class="m">PA13 · PA14</td><td class="m">SYS_JTMS-SWDIO · SYS_JTCK-SWCLK</td><td class="m">ST-LINK</td><td>programming, debugging</td></tr>
+              <tr><td class="m">PH0</td><td class="m">RCC_OSC_IN</td><td class="m">ST-LINK</td><td>8 MHz clock in</td></tr>
+              <tr><td class="m">PA10 · PA9</td><td class="m">USART1_RX · USART1_TX</td><td class="m">D2 · D8</td><td>lidar TX · unused</td></tr>
+              <tr><td class="m">PB8 · PB9</td><td class="m">CAN1_RX · CAN1_TX</td><td class="m">D15 · D14</td><td>transceiver R · D</td></tr>
+              <tr><td class="m">PB4</td><td class="m">TIM3_CH1</td><td class="m">D5</td><td>MOSFET gate</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p><strong>To change a setting later</strong> (test T1 does this twice):</p>
+        <ol class="list">
+          <li>In CubeMX: <em>File → Load Project</em> → <code>D:\project1.2\lidar_f446\lidar_f446.ioc</code>.</li>
+          <li>Change the setting, press <kbd>Ctrl</kbd>+<kbd>S</kbd>, then <strong>GENERATE CODE</strong>.</li>
+          <li>In CubeIDE: click the project, press <kbd>F5</kbd> to refresh, then build. Our files and everything inside USER CODE blocks survive.</li>
+          <li>Then repeat step 2.12.</li>
+        </ol>
+      </div>
+
+      <div class="step">
+        <div class="step-head"><h3><span class="sn">2.12</span>Check the generated code</h3><label class="tick"><input type="checkbox" class="done" id="s2-12">Done</label></div>
+        <p>CubeMX writes every setting into C files, so you can confirm each one. Open the file (any text editor, or CubeIDE after section 3), press <kbd>Ctrl</kbd>+<kbd>F</kbd>,
+          search for the text in the middle column and compare. Do this after <strong>every</strong> GENERATE CODE: it catches a setting that didn't stick before you spend time debugging the board.</p>
+        <div class="table-wrap">
+          <table class="grid">
+            <thead><tr><th>File (in <code>Core\</code> unless shown)</th><th>Search for</th><th>Must read</th></tr></thead>
+            <tbody>
+              <tr><td class="m">Src\main.c</td><td class="m">HSEState</td><td><code>RCC_HSE_BYPASS</code></td></tr>
+              <tr><td class="m">Src\main.c</td><td class="m">PLLN</td><td><code>180</code>, with PLLM <code>4</code> and PLLP <code>RCC_PLLP_DIV2</code> above and below it</td></tr>
+              <tr><td class="m">Src\main.c</td><td class="m">FLASH_LATENCY</td><td><code>FLASH_LATENCY_5</code>; APB1 <code>RCC_HCLK_DIV4</code>, APB2 <code>RCC_HCLK_DIV2</code> just above</td></tr>
+              <tr><td class="m">Src\main.c</td><td class="m">MX_DMA_Init();</td><td>comes <strong>before</strong> <code>MX_USART1_UART_Init();</code></td></tr>
+              <tr><td class="m">Src\usart.c</td><td class="m">GPIO_PULLUP</td><td>in the block with <code>GPIO_PIN_10</code> (PA10)</td></tr>
+              <tr><td class="m">Src\usart.c</td><td class="m">DMA_CIRCULAR</td><td>on <code>hdma_usart1_rx</code>, with <code>DMA2_Stream2</code></td></tr>
+              <tr><td class="m">Src\can.c</td><td class="m">Prescaler</td><td><code>5</code>, then <code>CAN_BS1_15TQ</code> and <code>CAN_BS2_2TQ</code></td></tr>
+              <tr><td class="m">Src\can.c</td><td class="m">AutoRetransmission</td><td><code>ENABLE</code>; also <code>AutoBusOff = ENABLE</code>, <code>TransmitFifoPriority = DISABLE</code></td></tr>
+              <tr><td class="m">Src\tim.c</td><td class="m">Period</td><td><code>8999</code>, with <code>Prescaler = 0</code> and <code>Pulse = 0</code></td></tr>
+              <tr><td class="m">Inc\main.h</td><td class="m">B1_GPIO_Port</td><td><code>GPIOC</code> (B1 on PC13)</td></tr>
+              <tr><td class="m">Src\dma.c · usart.c · can.c · gpio.c</td><td class="m">HAL_NVIC_SetPriority</td><td>DMA2_Stream2 <code>5</code>, USART1 <code>5</code>, CAN1_RX0 <code>6</code>, EXTI15_10 <code>10</code></td></tr>
+              <tr><td class="m">Inc\FreeRTOSConfig.h</td><td class="m">configTOTAL_HEAP_SIZE</td><td><code>32768</code>; CHECK_FOR_STACK_OVERFLOW <code>2</code>; USE_NEWLIB_REENTRANT <code>1</code></td></tr>
+              <tr><td class="m">STM32F446RETX_FLASH.ld</td><td class="m">_Min_Heap_Size</td><td><code>0x1000</code>; <code>_Min_Stack_Size</code> <code>0x800</code></td></tr>
+              <tr><td class="m">Src\syscalls.c</td><td class="m">int _write</td><td>preceded by <code>__attribute__((weak))</code>, so app.c's <code>_write</code> replaces it</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="check"><span class="tag">23 Nov 2026</span><div><p>All 14 rows matched on the code generated at 22:20.</p></div></div>
+      </div>
+    </section>
+
+    <!-- 3 -->
+    <section id="cubeide">
+      <h2><span class="sn">3</span>Open it in STM32CubeIDE 2.3</h2>
+      <div class="step">
+        <div class="step-head"><h3>Import and build the empty project</h3><label class="tick"><input type="checkbox" class="done" id="s3-import">Done</label></div>
+        <p class="note">CubeIDE 2.x no longer contains CubeMX, so don't double-click the <code>.ioc</code> inside CubeIDE. The Nucleo doesn't need to be plugged in for this section.</p>
+        <ol class="list">
+          <li>Start <strong>STM32CubeIDE 2.3.0</strong>. At <em>Select a directory as workspace</em> keep the default (<code>C:\Users\USER\STM32CubeIDE\workspace_2.3.0</code> on the group laptop) → <strong>Launch</strong>, then close the Information Center tab. The workspace only holds CubeIDE's own settings; the project stays in <code>D:\project1.2\lidar_f446</code>.</li>
+          <li><em>File → Import → General → Existing Projects into Workspace</em> → Next → <em>Select root directory</em> → Browse → <code>D:\project1.2\lidar_f446</code> → Select Folder. <code>lidar_f446</code> appears ticked.</li>
+          <li>Under <em>Options</em>, <strong>untick "Copy projects into workspace"</strong> → Finish. With it ticked, CubeIDE builds a copy, and code that CubeMX regenerates never reaches it. You should see <code>lidar_f446</code> in the Project Explorer with <code>Core</code>, <code>Drivers</code>, <code>Middlewares</code> and the <code>.ioc</code>.</li>
+          <li>Click <code>lidar_f446</code> once → <em>Project → Build Project</em> (the hammer). The first build takes a minute or two, because it compiles all of ST's HAL and FreeRTOS. It must build clean before you add our code. If there are errors, don't edit the generated files: copy the first red line from the Console or the <em>Problems</em> tab.</li>
+        </ol>
+        <div class="exp"><span class="tag">You should see at the end of the Console</span>
+<pre class="term">Finished building target: lidar_f446.elf
+   text    data     bss     dec     hex filename
+  31704      96   43264   75064   12538 lidar_f446.elf
+Build Finished. 0 errors, 0 warnings.</pre></div>
+        <p class="note">24 Nov 2026: exactly these numbers. The bss includes the 32 KB FreeRTOS heap. To change settings later: edit the <code>.ioc</code> in CubeMX, regenerate, then press <strong>F5</strong> in CubeIDE to refresh.</p>
+      </div>
+    </section>
+
+    <!-- 4 -->
+    <section id="dropin">
+      <h2><span class="sn">4</span>Add the drop-in code</h2>
+      <div class="step">
+        <div class="step-head"><h3>Copy six files</h3><label class="tick"><input type="checkbox" class="done" id="s4-copy">Done</label></div>
+        <p>From <code>D:\project1.2\group2-lidar\drop-in\Core\</code> (or from <a href="#files">Files to copy</a> below):
+          <code>app.h</code>, <code>lds.h</code>, <code>robot_can.h</code>, <code>scan_proc.h</code> → <code>lidar_f446\Core\Inc\</code>, and
+          <code>app.c</code>, <code>lds.c</code> → <code>lidar_f446\Core\Src\</code>. CubeMX leaves files it didn't generate alone when you regenerate.</p>
+      </div>
+      <div class="step">
+        <div class="step-head"><h3>Two lines in freertos.c</h3><label class="tick"><input type="checkbox" class="done" id="s4-rtos">Done</label></div>
+        <p>Edit <code>Core\Src\freertos.c</code> <strong>only inside the USER CODE blocks</strong>. Anything outside them is erased when you regenerate.</p>
+        <div class="code"><button class="copy" type="button" data-copy="c-freertos">Copy</button><pre id="c-freertos">/* USER CODE BEGIN Includes */
+#include "app.h"
+/* USER CODE END Includes */
+
+  /* USER CODE BEGIN RTOS_THREADS */
+  app_start();
+  /* USER CODE END RTOS_THREADS */</pre></div>
+        <p class="note">On 24 Nov these went on lines 28 and 111. <code>app_start()</code> creates the four threads: lidar_rx, spin, status and scan.</p>
+      </div>
+      <div class="step">
+        <div class="step-head"><h3>Build, flash, open the serial port</h3><label class="tick"><input type="checkbox" class="done" id="s4-run">Done</label></div>
+        <ol class="list">
+          <li>Click the project → <strong>F5</strong>, then <em>Project → Build Project</em>. F5 makes CubeIDE see files added from outside: <code>app.c</code> and <code>lds.c</code> now show under <em>Core → Src</em>. Expect 0 errors, 0 warnings, and <code>text 56008 · data 112 · bss 46816</code> (24 Nov): 11 % of the 512 KB flash, 36 % of the 128 KB RAM. Our <code>app.c</code> has its own <code>_write</code>, which sends printf to USART2. The <code>_write</code> in the generated <code>syscalls.c</code> is marked weak (step 2.12), so ours wins with no change.
+            Only if a build still says <code>multiple definition of '_write'</code>, delete the <code>_write</code> function from <code>Core\Src\syscalls.c</code>.</li>
+          <li>Plug in the Nucleo's USB → <em>Run → Debug As → STM32 C/C++ Application</em> → OK (defaults). Wait for <code>Download verified successfully</code> in the Console → <strong>Switch</strong> to the Debug perspective → it stops at <code>main()</code> → <strong>F8</strong> (Resume). Next time, <strong>F11</strong> (or the bug icon) builds, loads and starts it in one step.</li>
+          <li>Find the "STMicroelectronics STLink Virtual COM Port" in Device Manager → Ports (COM5 on the group laptop), then open the monitor in any terminal, including CubeIDE's <em>Terminal</em> tab:</li>
+        </ol>
+        <div class="code"><button class="copy" type="button" data-copy="c-miniterm">Copy</button><pre id="c-miniterm">python -m serial.tools.miniterm COM5 115200</pre></div>
+        <p class="note">Replace COM5 with your port; <code>py -m …</code> works too. Ctrl+] quits. Press the black <strong>RESET</strong> button after opening it: the first line is printed at start-up, before the monitor was open. The monitor can stay open while CubeIDE loads a new program, but only one program can have COM5 open at a time.</p>
+        <div class="warn"><strong>ST-LINK firmware upgrade.</strong> The first time, CubeIDE 2.3 may ask to upgrade the ST-LINK firmware and open a small <strong>STLinkUpgrade</strong> window, often hidden behind CubeIDE (Alt+Tab). Until it's done nothing is loaded, and the window holds the ST-LINK, so no tool can reach the board. In it: <strong>Refresh device list</strong> → <strong>Open in update mode</strong> → <strong>Upgrade</strong> (don't unplug while it runs) → close it → unplug and replug the USB cable → Debug As again. 24 Nov: upgraded to V2J49M36.</div>
+      </div>
+    </section>
+
+    <!-- 5 -->
+    <section id="tests">
+      <h2><span class="sn">5</span>Bring-up tests, in order</h2>
+      <p class="note">Each test lists the output you should see. Copy the measured results into the spec sheet
+        (<code>.claude/skills/robot-deliverables/assets/spec-sheet-group2.md</code>).</p>
+
+      <div class="step">
+        <div class="step-head"><h3><span class="sn">T0</span>Board and clock, nothing wired</h3><label class="tick"><input type="checkbox" class="done" id="t0">Pass</label></div>
+        <div class="exp"><span class="tag">Expected after reset</span>
+<pre class="term">lidar_f446 up: SYSCLK 180000000 Hz, APB1 45000000 Hz, APB2 90000000 Hz
+pk 0/s ok 0 bad 0 | rev 0 (0 pk) | rpm 0.0 duty 60% state 0 | front 0 | can tx 3 fail 7 rx 0 | uart err 0</pre></div>
+        <ul class="list">
+          <li>LD2 blinks at 1 Hz. After 3 s <code>state 4</code> (fault: the motor is "on" but there are no packets). That is correct with no lidar.</li>
+          <li>On a scope, PB4 shows 10 kHz at 60 %.</li>
+          <li>With a transceiver but no other node: <code>can tx 3 fail 7</code>. With nothing on PB8/PB9 the unconnected CANRX pin floats: either "CAN start error" and <code>tx 0 fail 10</code>, or, if it floats high, the pattern above. Both are fine for T0.</li>
+          <li>Then press <strong>B1</strong>: a long <code>{"seq":0,"h":0,…,"d":[0,0,…]}</code> line appears, all zeros with no lidar.</li>
+        </ul>
+        <div class="check"><span class="tag">24 Nov 2026 · PASS</span><div><p>Start-up line exactly as above (so HSE bypass works and the board is C-02 or later), one stats line per second, <code>state 0</code> for 3 lines then <code>state 4</code>, <code>duty 60%</code>, <code>can tx 3 fail 7, 17, 27 …</code>, no "CAN start error". LD2 blinks at 1 Hz and B1 prints the all-zero scan line.</p></div></div>
+      </div>
+
+      <div class="step">
+        <div class="step-head"><h3><span class="sn">T1</span>CAN on its own (loopback)</h3><label class="tick"><input type="checkbox" class="done" id="t1">Pass</label></div>
+        <p>CubeMX → CAN1 → Parameter Settings → Advanced Parameters → Operating Mode <strong>Loopback</strong> → GENERATE CODE → CubeIDE: F5 → F11 (build and load) → F8. Expect <code>can tx</code> to grow by about 10 per second with <code>fail 0</code>,
+          and <code>rx</code> to grow the same (the board receives its own LIDAR_STATUS). Then set <strong>Normal</strong> again and regenerate; <code>can.c</code> must say <code>CAN_MODE_NORMAL</code>, and the T0 pattern (<code>tx 3 fail 7, 17 …</code>) returns.</p>
+        <div class="check"><span class="tag">24 Nov 2026 · PASS</span><div><p><code>tx</code> = <code>rx</code>, both +10/s, <code>fail 0</code>. CAN1, the filter, the RX0 interrupt and the receive callback work.</p></div></div>
+      </div>
+
+      <div class="step">
+        <div class="step-head"><h3><span class="sn">T2</span>The parser without the lidar (optional)</h3><label class="tick"><input type="checkbox" class="done" id="t2">Pass</label></div>
+        <p>With a <strong>3.3 V</strong> USB-serial adapter: its TX to PA10 (D2), GND to GND. Then stream a synthetic room:</p>
+        <div class="code"><button class="copy" type="button" data-copy="c-t2">Copy</button><pre id="c-t2">python .claude/skills/lidar-f446/scripts/lds_packets.py make --room 4000 3000 --corrupt 0.02 --port COM7</pre></div>
+        <p>Expect <code>pk ~450/s</code>, <code>bad</code> about 2 % of <code>ok</code>, <code>rev</code> up by 5 per second mostly <code>(90 pk)</code>, and <code>rpm ~300</code>.
+          Press B1 and a long <code>{"seq":…,"d":[…]}</code> line appears. This tests DMA, parsing and ordering before the real lidar.</p>
+      </div>
+
+      <div class="step">
+        <div class="step-head"><h3><span class="sn">T3</span>The real lidar</h3><label class="tick"><input type="checkbox" class="done" id="t3">Pass</label></div>
+        <p>First check the pin notes and the 3.3 V TX level. Then connect 5 V from the bench supply, lidar TX to D2, PWM to your MOSFET gate, and join the grounds.</p>
+        <div class="exp"><span class="tag">Expected once it is spinning</span>
+<pre class="term">pk 450/s ok … bad 0 | rev … (90 pk) | rpm 300.x duty …% state 1 | front … | …</pre></div>
+        <p class="note">If it never starts, raise <code>SPIN_KICK_DUTY</code>. If the speed hunts, tune <code>SPIN_KP</code> / <code>SPIN_KI</code>. All three are in <code>app.h</code>.
+          Record the RPM from standstill for LID-2.</p>
+      </div>
+
+      <div class="step">
+        <div class="step-head"><h3><span class="sn">T4</span>Live scan and the front direction (LID-5, LID-9)</h3><label class="tick"><input type="checkbox" class="done" id="t4">Pass</label></div>
+        <p>Close the serial monitor, then:</p>
+        <div class="code"><button class="copy" type="button" data-copy="c-t4">Copy</button><pre id="c-t4">python .claude/skills/lidar-f446/scripts/scan_viewer.py --port COM5 --record bench.jsonl</pre></div>
+        <ol class="list">
+          <li>Press B1 to draw a scan.</li>
+          <li>Put a box straight ahead of the robot's front. If it shows at index <code>i</code> (not 0), set <code>LIDAR_FRONT_OFFSET</code> to <code>(360 − i) % 360</code> in <code>app.h</code> and rebuild. The box moves to 0.</li>
+          <li>Put a box on the robot's <strong>left</strong>: it must show near <strong>90</strong>. If it shows near 270, set <code>LIDAR_RAW_CLOCKWISE</code> to 0 and keep the offset.</li>
+        </ol>
+      </div>
+
+      <div class="step">
+        <div class="step-head"><h3><span class="sn">T5</span>Against can_stub (SYS-5)</h3><label class="tick"><input type="checkbox" class="done" id="t5">Pass</label></div>
+        <p>CAN Normal mode, the can_stub ESP32 on the bus, both ends terminated (about 60 Ω). The stub prints LIDAR_STATUS (0x280) every 100 ms: speed in 0.1 RPM,
+          front distance, state. When it sends SCAN_CMD, the F446 prints a scan line with that seq, and LIDAR_STATUS byte 5 echoes it.</p>
+        <div class="code"><button class="copy" type="button" data-copy="c-t5">Copy</button><pre id="c-t5">python .claude/skills/robot-contract/scripts/robot_can.py decode 280 "B8 0B 00 00 01 04"</pre></div>
+      </div>
+    </section>
+
+    <!-- 6 -->
+    <section id="trouble">
+      <h2><span class="sn">6</span>If something is wrong</h2>
+      <div class="table-wrap">
+        <table class="grid">
+          <thead><tr><th>Symptom</th><th>Likely cause</th></tr></thead>
+          <tbody>
+            <tr><td>No text at all on the COM port</td><td>Wrong COM port or baud rate; the program isn't running (press Resume); the <code>_write</code> link problem in section 4</td></tr>
+            <tr><td>No text at all, and the Console never showed <code>Download verified successfully</code></td><td>The program wasn't loaded. Usually the STLinkUpgrade window is open behind CubeIDE (Alt+Tab): finish the upgrade, replug the USB, Debug As again (section 4)</td></tr>
+            <tr><td>Only stats lines, no <code>lidar_f446 up</code> line</td><td>It was printed at start-up, before the monitor was open. Press RESET</td></tr>
+            <tr><td>miniterm: <code>could not open port 'COM5'</code> / Access is denied</td><td>Another program has COM5 open (a second miniterm, <code>scan_viewer.py</code>, a CubeIDE serial console). Close it</td></tr>
+            <tr><td><code>ST-LINK error (DEV_CONNECT_ERR)</code>, or a probe listed with a blank <code>ST-LINK FW</code></td><td>Something else holds the ST-LINK: the STLinkUpgrade window, a debug session still running (red Terminate button), or STM32CubeProgrammer. Close it, replug</td></tr>
+            <tr><td>SYSCLK prints 84000000</td><td>The clock settings from 2.3 weren't applied. Regenerate</td></tr>
+            <tr><td>HardFault soon after start</td><td>An interrupt that calls RTOS functions has priority below 5 (2.9), or a thread stack overflowed (the hook in freertos.c)</td></tr>
+            <tr><td><code>pk 0/s</code> while the motor spins</td><td>TX not on D2, wrong lidar pin, grounds not joined, or MX_DMA_Init called after MX_USART1_UART_Init</td></tr>
+            <tr><td><code>bad</code> high, <code>uart err</code> growing</td><td>Noise or a level problem on TX, a missing ground, or the wrong baud rate</td></tr>
+            <tr><td>CAN <code>fail</code> grows with can_stub present</td><td>Bit timing (CubeMX must show 500000), CANH/CANL swapped, no termination, or the stub isn't running</td></tr>
+            <tr><td>B1 does nothing</td><td>B1 isn't on PC13 (<code>main.h</code> must say <code>B1_GPIO_Port GPIOC</code>; fix in 2.1), or the EXTI line[15:10] interrupt isn't enabled (2.9)</td></tr>
+            <tr><td>In CubeMX, the NVIC table has no EXTI line[15:10] row</td><td>PC13 isn't set to GPIO_EXTI13. Fix the button (2.1)</td></tr>
+            <tr><td>In CubeMX, PA0 shows SYS_WKUP0</td><td>A wake-up pin was set by a stray click. Left-click PA0 → Reset_State (2.2)</td></tr>
+            <tr><td>Build error <code>'LD2_Pin' undeclared</code> or <code>'B1_Pin' undeclared</code></td><td>The project was started from the MCU Selector, or the labels on PA5 / PC13 were changed. Right-click PA5 → Enter User Label → <code>LD2</code>, PC13 → <code>B1</code>, then regenerate (2.1)</td></tr>
+            <tr><td>Build error <code>usart.h: No such file or directory</code></td><td>"Generate peripheral initialization as a pair of '.c/.h' files per peripheral" was off. Tick it and regenerate (2.10)</td></tr>
+            <tr><td>Board stops in <code>Error_Handler</code> right after reset (the debugger shows it inside <code>SystemClock_Config</code>)</td><td>The clock source isn't there: HSE still on Crystal/Ceramic Resonator instead of BYPASS, or a C-01 board without the ST-LINK clock (use HSI). See 2.3</td></tr>
+            <tr><td>In CubeMX, PB4 doesn't offer TIM3_CH1</td><td>Debug is set to a JTAG option, which keeps PB4. Set Serial Wire (2.2)</td></tr>
+            <tr><td>In CubeMX, CAN1 Baud Rate isn't 500000</td><td>APB1 isn't 45 MHz. Redo the clock (2.3) instead of changing the CAN values</td></tr>
+            <tr><td>A yellow warning sign next to a peripheral in CubeMX</td><td>A pin it needs is used by something else. Hover over the name to see which, then move one of them</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- 7 -->
+    <section id="yours">
+      <h2><span class="sn">7</span>Left for you</h2>
+      <p>Two pieces are marked <strong>TODO</strong> in <code>app.c</code> (in <code>scan_thread</code>). They are yours to write and explain at the demo:</p>
+      <div class="step">
+        <div class="step-head"><h3>LID-4: the scan burst on CAN</h3><label class="tick"><input type="checkbox" class="done" id="y-lid4">Done</label></div>
+        <p>Send SCAN_DATA blocks 0 to 119 (<code>rc_pack_scan_data</code> + <code>can_send</code>, checking every return), then SCAN_END, then ROOM, all with the command's seq.</p>
+      </div>
+      <div class="step">
+        <div class="step-head"><h3>DSP-L-3: turn and corr in SCAN_END</h3><label class="tick"><input type="checkbox" class="done" id="y-dspl">Done</label></div>
+        <p>Use <code>scan_turn()</code> from <code>scan_proc.h</code> against the previous scan, with <code>around</code> = ODOM's heading change between the two SCAN_CMDs.
+          Send corr with <code>scan_corr_e4()</code>. That C function already matches NumPy (turn identical, corr within 1e-6).</p>
+      </div>
+      <p class="note">Then the CAO-L measurements (the DWT cycle counter is already running) and the interrupt-per-byte build to compare against.</p>
+    </section>
+
+    <!-- files -->
+    <section id="files">
+      <h2><span class="sn">F</span>Files to copy</h2>
+      <p class="note">The exact files from <code>D:\project1.2\group2-lidar\drop-in\Core\</code>, so a teammate on another laptop can copy them from this page.</p>
+      <details class="file"><summary><span class="fname">app.h</span><span class="fdest">→ lidar_f446\Core\Inc\ · 34 lines</span><span class="fdesc">Bench settings: front offset, scan direction, spin gains and kick duty.</span></summary><div class="code"><button class="copy" type="button" data-copy="f-app-h">Copy</button><pre id="f-app-h">/*
+ * app.h - group 2 lidar node (Nucleo-F446RE + LDS02RR): bring-up application.
+ *
+ * Call app_start() once, from freertos.c, in  USER CODE BEGIN RTOS_THREADS.
+ * Everything here runs on top of the CubeMX-generated init code (see CUBEMX_SETUP.md).
+ */
+#ifndef APP_H
+#define APP_H
+
+/* ---------------- settings you will change on the bench ---------------- */
+
+/* Raw lidar angle that points at the robot&#x27;s front (LID-5). Find it with a box straight ahead. */
+#define LIDAR_FRONT_OFFSET    0
+/* LDS02RR raw angles run clockwise. If a box on the robot&#x27;s LEFT shows near i = 270 instead of 90,
+ * set this to 0. */
+#define LIDAR_RAW_CLOCKWISE   1
+
+/* Spin control (LID-2). Duty is 0..1 of the TIM3 period. */
+#define SPIN_TARGET_RPM       300.0f
+#define SPIN_PERIOD_MS        20u        /* stated PID period (SYS-2) */
+#define SPIN_KICK_DUTY        0.60f      /* open-loop duty until packets arrive: measure the lowest that starts */
+#define SPIN_DUTY_MIN         0.20f
+#define SPIN_DUTY_MAX         1.00f
+#define SPIN_KP               0.003f     /* duty per RPM of error            } Kaia.ai&#x27;s LDS02RR values:  */
+#define SPIN_KI               0.001f     /* duty per (RPM x second) of error } starting points to tune   */
+#define SPIN_READY_TOL_RPM    10.0f
+#define SPIN_FAULT_MS         3000u      /* no valid packets this long with the motor on -&gt; state 4 */
+
+/* Set to 0 to keep the motor off at boot (B1 still prints scans). */
+#define MOTOR_ON_AT_BOOT      1
+
+void app_start(void);
+
+#endif /* APP_H */
+</pre></div></details>
+      <details class="file"><summary><span class="fname">app.c</span><span class="fdest">→ lidar_f446\Core\Src\ · 399 lines</span><span class="fdesc">The application: DMA reception, threads, CAN, spin PI, LIDAR_STATUS, scan printing. Two TODOs.</span></summary><div class="code"><button class="copy" type="button" data-copy="f-app-c">Copy</button><pre id="f-app-c">/*
+ * app.c - group 2 lidar node (Nucleo-F446RE + LDS02RR): bring-up application.
+ *
+ * What works after bring-up:
+ *   - lidar bytes received by circular DMA on USART1 (PA10), parsed, checksums checked (LID-3)
+ *   - revolutions assembled and put in contract order (LID-5, set LIDAR_FRONT_OFFSET in app.h)
+ *   - lidar motor on TIM3_CH1 (PB4): open-loop kick, then PI on the packet RPM (LID-2)
+ *   - LIDAR_STATUS every 100 ms on CAN1 with speed, front distance and state (LID-6)
+ *   - ODOM heading and SCAN_CMD received from CAN
+ *   - on SCAN_CMD or the blue button B1: one JSON scan line on the VCP for scan_viewer.py (LID-9)
+ *   - stats line every second on the VCP (USART2, 115200)
+ * Left for the group (marked TODO): the CAN scan burst (LID-4) and SCAN_END turn/corr (DSP-L).
+ *
+ * Threads (SYS-1), CMSIS-RTOS2:
+ *   lidar_rx  osPriorityHigh         thread flags from the UART RxEvent ISR   soft: keep up with 9,900 B/s
+ *   spin      osPriorityAboveNormal  every SPIN_PERIOD_MS (20 ms)             hard: fixed control period
+ *   status    osPriorityNormal       every 100 ms                             soft: LIDAR_STATUS period
+ *   scan      osPriorityBelowNormal  queue from CAN RX ISR / B1 ISR           soft
+ */
+#include &quot;app.h&quot;
+
+#include &lt;stdio.h&gt;
+#include &lt;string.h&gt;
+
+#include &quot;main.h&quot;
+#include &quot;usart.h&quot;
+#include &quot;can.h&quot;
+#include &quot;tim.h&quot;
+#include &quot;cmsis_os2.h&quot;
+
+#include &quot;lds.h&quot;
+#include &quot;robot_can.h&quot;
+#include &quot;scan_proc.h&quot;
+
+/* ------------------------------------------------------------------ shared state */
+
+#define RX_LEN       512u              /* DMA ring; CAO-L-3 decides the final size */
+#define FLAG_RX      0x01u
+#define FLAG_RESTART 0x02u
+
+typedef struct { uint8_t seq; int16_t heading_cdeg; uint8_t from_can; } scan_req_t;
+
+static uint8_t           rx_buf[RX_LEN];
+static volatile uint16_t rx_head;            /* DMA write position, from the RxEvent callback */
+
+static lds_parser_t      parser;
+static uint16_t          rev_raw[LDS_READINGS];      /* filled by lidar_rx */
+static uint16_t          rev_latest[LDS_READINGS];   /* last finished revolution, contract order (rev_mtx) */
+static volatile uint32_t rev_count;                  /* finished revolutions */
+static volatile uint8_t  rev_packets;                /* packets in the last finished revolution */
+
+static volatile float    rpm_filt;                   /* smoothed packet RPM */
+static volatile uint32_t last_pkt_tick;              /* tick of the last valid packet */
+static volatile float    motor_duty;
+static volatile uint8_t  motor_on = MOTOR_ON_AT_BOOT;
+
+static volatile int16_t  odom_heading_cdeg;          /* latest ODOM heading from CAN */
+static volatile uint8_t  spin_state = RC_LIDAR_SPINUP;  /* owned by spin: SPINUP / READY / FAULT */
+static volatile uint8_t  scan_busy;                     /* owned by scan: 1 while sending a scan */
+static volatile uint32_t scan_done_tick;                /* owned by scan: when the last scan finished */
+static volatile uint8_t  last_scan_seq;
+static volatile uint16_t front_mm;
+
+static volatile uint32_t uart_errors, can_tx_ok, can_tx_fail, can_rx;
+
+static osThreadId_t       rx_tid;
+static osMessageQueueId_t scan_q;
+static osMutexId_t        rev_mtx, can_mtx, log_mtx;
+
+/* ------------------------------------------------------------------ printf -&gt; USART2 (VCP) */
+
+/* Overrides the weak _write in the generated syscalls.c. Thread-safe once the kernel runs.
+ * printf of float needs &quot;Use float with printf&quot; in the project settings: this file avoids it. */
+int _write(int file, char *ptr, int len)
+{
+    (void)file;
+    int in_thread = (__get_IPSR() == 0u) &amp;&amp; (osKernelGetState() == osKernelRunning);
+    if (in_thread &amp;&amp; log_mtx) osMutexAcquire(log_mtx, osWaitForever);
+    HAL_UART_Transmit(&amp;huart2, (uint8_t *)ptr, (uint16_t)len, 1000u);
+    if (in_thread &amp;&amp; log_mtx) osMutexRelease(log_mtx);
+    return len;
+}
+
+/* ------------------------------------------------------------------ DWT cycle counter (CAO-1) */
+
+static void dwt_init(void)
+{
+    CoreDebug-&gt;DEMCR |= CoreDebug_DEMCR_TRCENA_Msk;
+    DWT-&gt;CYCCNT = 0;
+    DWT-&gt;CTRL |= DWT_CTRL_CYCCNTENA_Msk;
+}
+
+/* ------------------------------------------------------------------ CAN */
+
+static void can_start(void)
+{
+    CAN_FilterTypeDef f = {0};                 /* accept every ID; the callback picks what it needs */
+    f.FilterBank = 0;
+    f.FilterMode = CAN_FILTERMODE_IDMASK;
+    f.FilterScale = CAN_FILTERSCALE_32BIT;
+    f.FilterFIFOAssignment = CAN_RX_FIFO0;
+    f.FilterActivation = ENABLE;
+    f.SlaveStartFilterBank = 14;
+    if (HAL_CAN_ConfigFilter(&amp;hcan1, &amp;f) != HAL_OK) printf(&quot;CAN filter error\r\n&quot;);
+    if (HAL_CAN_Start(&amp;hcan1) != HAL_OK) printf(&quot;CAN start error (wiring? transceiver powered?)\r\n&quot;);
+    HAL_CAN_ActivateNotification(&amp;hcan1, CAN_IT_RX_FIFO0_MSG_PENDING);
+}
+
+/* Thread context only. Waits up to timeout_ms for a free TX mailbox. */
+static bool can_send(uint16_t id, const uint8_t *data, uint8_t dlc, uint32_t timeout_ms)
+{
+    CAN_TxHeaderTypeDef h = { .StdId = id, .IDE = CAN_ID_STD, .RTR = CAN_RTR_DATA, .DLC = dlc,
+                              .TransmitGlobalTime = DISABLE };
+    uint32_t mbox, t0 = osKernelGetTickCount();
+    bool ok = false;
+    osMutexAcquire(can_mtx, osWaitForever);
+    while (HAL_CAN_GetTxMailboxesFreeLevel(&amp;hcan1) == 0u) {
+        if (osKernelGetTickCount() - t0 &gt;= timeout_ms) goto out;
+        osDelay(1);
+    }
+    ok = (HAL_CAN_AddTxMessage(&amp;hcan1, &amp;h, (uint8_t *)data, &amp;mbox) == HAL_OK);
+out:
+    osMutexRelease(can_mtx);
+    if (ok) can_tx_ok++; else can_tx_fail++;
+    return ok;
+}
+
+void HAL_CAN_RxFifo0MsgPendingCallback(CAN_HandleTypeDef *hcan)
+{
+    CAN_RxHeaderTypeDef h;
+    uint8_t d[8];
+    while (HAL_CAN_GetRxFifoFillLevel(hcan, CAN_RX_FIFO0) &gt; 0u) {
+        if (HAL_CAN_GetRxMessage(hcan, CAN_RX_FIFO0, &amp;h, d) != HAL_OK) break;
+        can_rx++;
+        if (h.IDE != CAN_ID_STD) continue;
+        if (h.StdId == RC_ID_ODOM) {
+            rc_odom_t o;
+            if (rc_unpack_odom(d, (uint8_t)h.DLC, &amp;o)) odom_heading_cdeg = o.heading_cdeg;
+        } else if (h.StdId == RC_ID_SCAN_CMD) {
+            rc_scan_cmd_t c;
+            if (rc_unpack_scan_cmd(d, (uint8_t)h.DLC, &amp;c)) {
+                scan_req_t r = { c.seq, odom_heading_cdeg, 1 };     /* heading held at SCAN_CMD */
+                osMessageQueuePut(scan_q, &amp;r, 0, 0);
+            }
+        }
+    }
+}
+
+/* ------------------------------------------------------------------ UART reception by DMA (LID-3) */
+
+void HAL_UARTEx_RxEventCallback(UART_HandleTypeDef *huart, uint16_t Size)
+{
+    if (huart-&gt;Instance == USART1) {
+        rx_head = (Size &gt;= RX_LEN) ? 0u : Size;       /* half, full (wraps to 0) or idle position */
+        osThreadFlagsSet(rx_tid, FLAG_RX);
+    }
+}
+
+void HAL_UART_ErrorCallback(UART_HandleTypeDef *huart)
+{
+    if (huart-&gt;Instance == USART1) {
+        uart_errors++;
+        if (huart-&gt;RxState == HAL_UART_STATE_READY) {  /* blocking error (overrun): HAL stopped the DMA */
+            HAL_UARTEx_ReceiveToIdle_DMA(&amp;huart1, rx_buf, RX_LEN);
+            osThreadFlagsSet(rx_tid, FLAG_RESTART);
+        }
+    }
+}
+
+static void lidar_rx_thread(void *arg)
+{
+    (void)arg;
+    uint16_t tail = 0;
+    uint8_t last_idx = 0xFF;
+    lds_parser_init(&amp;parser);
+    memset(rev_raw, 0, sizeof rev_raw);
+    uint8_t packets = 0;
+
+    HAL_UARTEx_ReceiveToIdle_DMA(&amp;huart1, rx_buf, RX_LEN);   /* started here, after the kernel runs */
+
+    for (;;) {
+        uint32_t fl = osThreadFlagsWait(FLAG_RX | FLAG_RESTART, osFlagsWaitAny, osWaitForever);
+        if (fl &amp; FLAG_RESTART) { tail = 0; parser.n = 0; }
+        uint16_t head = rx_head;
+        while (tail != head) {
+            if (lds_feed(&amp;parser, rx_buf[tail])) {
+                const uint8_t *pk = parser.pkt;
+                uint8_t idx = lds_index(pk);
+                if (last_idx != 0xFF &amp;&amp; idx &lt; last_idx) {            /* index wrapped: revolution done */
+                    osMutexAcquire(rev_mtx, osWaitForever);
+                    lds_to_contract(rev_raw, LIDAR_FRONT_OFFSET, LIDAR_RAW_CLOCKWISE, rev_latest);
+                    rev_packets = packets;
+                    rev_count++;
+                    osMutexRelease(rev_mtx);
+                    memset(rev_raw, 0, sizeof rev_raw);              /* lost packets stay 0 */
+                    packets = 0;
+                }
+                lds_store(pk, rev_raw);
+                packets++;
+                last_idx = idx;
+                rpm_filt += 0.1f * (lds_rpm(pk) - rpm_filt);
+                last_pkt_tick = osKernelGetTickCount();
+            }
+            tail = (uint16_t)((tail + 1u) % RX_LEN);
+        }
+    }
+}
+
+/* ------------------------------------------------------------------ motor and spin PI (LID-2) */
+
+static void motor_set(float duty)
+{
+    if (duty &lt; 0.0f) duty = 0.0f;
+    if (duty &gt; 1.0f) duty = 1.0f;
+    motor_duty = duty;
+    uint32_t period = __HAL_TIM_GET_AUTORELOAD(&amp;htim3) + 1u;
+    __HAL_TIM_SET_COMPARE(&amp;htim3, TIM_CHANNEL_1, (uint32_t)(duty * (float)period));
+}
+
+static void spin_thread(void *arg)
+{
+    (void)arg;
+    const float dt = (float)SPIN_PERIOD_MS / 1000.0f;
+    float integ = SPIN_KICK_DUTY;
+    uint32_t next = osKernelGetTickCount();
+    uint32_t in_tol_since = 0;
+
+    HAL_TIM_PWM_Start(&amp;htim3, TIM_CHANNEL_1);
+    motor_set(0.0f);
+
+    for (;;) {
+        next += SPIN_PERIOD_MS;
+        osDelayUntil(next);                                   /* fixed period (SYS-2) */
+        uint32_t now = osKernelGetTickCount();
+        uint32_t since_pkt = now - last_pkt_tick;
+
+        if (!motor_on) { motor_set(0.0f); integ = SPIN_KICK_DUTY; spin_state = RC_LIDAR_SPINUP; continue; }
+
+        if (last_pkt_tick == 0u || since_pkt &gt; 500u) {        /* no feedback yet: open-loop kick */
+            integ = SPIN_KICK_DUTY;
+            motor_set(SPIN_KICK_DUTY);
+            in_tol_since = 0;
+            uint32_t on_for = (last_pkt_tick == 0u) ? now : since_pkt;
+            spin_state = (on_for &gt; SPIN_FAULT_MS) ? RC_LIDAR_FAULT : RC_LIDAR_SPINUP;
+            continue;
+        }
+
+        float rpm = rpm_filt;
+        float e = SPIN_TARGET_RPM - rpm;
+        float u = SPIN_KP * e + integ + SPIN_KI * e * dt;
+        if (u &gt; SPIN_DUTY_MIN &amp;&amp; u &lt; SPIN_DUTY_MAX) integ += SPIN_KI * e * dt;   /* anti-windup */
+        if (u &lt; SPIN_DUTY_MIN) u = SPIN_DUTY_MIN;
+        if (u &gt; SPIN_DUTY_MAX) u = SPIN_DUTY_MAX;
+        motor_set(u);
+
+        if (e &lt; SPIN_READY_TOL_RPM &amp;&amp; e &gt; -SPIN_READY_TOL_RPM) {
+            if (in_tol_since == 0u) in_tol_since = now;
+        } else {
+            in_tol_since = 0;
+        }
+        spin_state = (in_tol_since &amp;&amp; now - in_tol_since &gt; 500u) ? RC_LIDAR_READY : RC_LIDAR_SPINUP;
+    }
+}
+
+/* ------------------------------------------------------------------ status: LIDAR_STATUS + stats */
+
+static uint16_t status_scan[LDS_READINGS];
+
+/* LIDAR_STATUS byte 4: fault wins, then scanning, then &#x27;scan done&#x27; for 1 s, then the spin state. */
+static uint8_t lidar_state(void)
+{
+    if (spin_state == RC_LIDAR_FAULT) return RC_LIDAR_FAULT;
+    if (scan_busy) return RC_LIDAR_SCANNING;
+    if (scan_done_tick &amp;&amp; osKernelGetTickCount() - scan_done_tick &lt; 1000u) return RC_LIDAR_SCAN_DONE;
+    return spin_state;
+}
+
+static void status_thread(void *arg)
+{
+    (void)arg;
+    uint32_t next = osKernelGetTickCount(), n = 0, last_ok = 0;
+    can_start();
+
+    for (;;) {
+        next += 100u;
+        osDelayUntil(next);
+
+        osMutexAcquire(rev_mtx, osWaitForever);
+        memcpy(status_scan, rev_latest, sizeof status_scan);
+        osMutexRelease(rev_mtx);
+        bool fresh = (osKernelGetTickCount() - last_pkt_tick) &lt; 500u;
+        front_mm = fresh ? scan_front_distance(status_scan) : 0u;
+
+        rc_lidar_status_t s = {
+            .speed_drpm = fresh ? (uint16_t)(rpm_filt * 10.0f + 0.5f) : 0u,
+            .front_mm = front_mm, .state = lidar_state(), .last_scan_seq = last_scan_seq };
+        uint8_t buf[8];
+        uint8_t dlc = rc_pack_lidar_status(&amp;s, buf);
+        (void)can_send(RC_ID_LIDAR_STATUS, buf, dlc, 5u);
+
+        if (++n % 5u == 0u) HAL_GPIO_TogglePin(LD2_GPIO_Port, LD2_Pin);       /* 1 Hz blink = alive */
+        if (n % 10u == 0u &amp;&amp; osMutexAcquire(log_mtx, 0u) == osOK) {         /* skip if a scan is printing */
+            uint32_t ok = parser.ok;
+            printf(&quot;pk %lu/s ok %lu bad %lu | rev %lu (%u pk) | rpm %lu.%lu duty %lu%% state %u | front %u&quot;
+                   &quot; | can tx %lu fail %lu rx %lu | uart err %lu\r\n&quot;,
+                   (unsigned long)(ok - last_ok), (unsigned long)ok, (unsigned long)parser.bad,
+                   (unsigned long)rev_count, (unsigned)rev_packets,
+                   (unsigned long)(s.speed_drpm / 10u), (unsigned long)(s.speed_drpm % 10u),
+                   (unsigned long)(motor_duty * 100.0f + 0.5f), (unsigned)s.state, (unsigned)front_mm,
+                   (unsigned long)can_tx_ok, (unsigned long)can_tx_fail, (unsigned long)can_rx,
+                   (unsigned long)uart_errors);
+            last_ok = ok;
+            osMutexRelease(log_mtx);
+        }
+    }
+}
+
+/* ------------------------------------------------------------------ scan: SCAN_CMD or B1 */
+
+static uint16_t scan_now[LDS_READINGS];
+
+static void print_scan_json(uint8_t seq, int16_t h_cdeg, uint16_t length, uint16_t width)
+{
+    osMutexAcquire(log_mtx, osWaitForever);        /* recursive: printf inside takes it again */
+    printf(&quot;{\&quot;seq\&quot;:%u,\&quot;h\&quot;:%d,\&quot;rpm\&quot;:%u,\&quot;front\&quot;:%u,\&quot;length\&quot;:%u,\&quot;width\&quot;:%u,\&quot;d\&quot;:[&quot;,
+           (unsigned)seq, (int)(h_cdeg / 100), (unsigned)(rpm_filt + 0.5f),
+           (unsigned)scan_front_distance(scan_now), (unsigned)length, (unsigned)width);
+    for (int i = 0; i &lt; LDS_READINGS; i++) printf(i ? &quot;,%u&quot; : &quot;%u&quot;, (unsigned)scan_now[i]);
+    printf(&quot;]}\r\n&quot;);
+    osMutexRelease(log_mtx);
+}
+
+static void scan_thread(void *arg)
+{
+    (void)arg;
+    scan_req_t r;
+    for (;;) {
+        if (osMessageQueueGet(scan_q, &amp;r, NULL, osWaitForever) != osOK) continue;
+
+        /* Wait for the next complete revolution after the command, so the scan is fresh. */
+        uint32_t start = rev_count, t0 = osKernelGetTickCount();
+        while (rev_count == start &amp;&amp; osKernelGetTickCount() - t0 &lt; 500u) osDelay(5);
+        osMutexAcquire(rev_mtx, osWaitForever);
+        memcpy(scan_now, rev_latest, sizeof scan_now);
+        osMutexRelease(rev_mtx);
+
+        uint16_t length, width;
+        scan_room(scan_now, (float)r.heading_cdeg * 0.01f, &amp;length, &amp;width, NULL);
+
+        if (r.from_can) {
+            scan_busy = 1;
+            /* TODO (LID-4, DSP-L-3): send SCAN_DATA blocks 0..119 with
+             * rc_pack_scan_data + can_send (check every return); then SCAN_END with scan_turn()
+             * against the previous scan (around = heading change since the previous SCAN_CMD);
+             * then ROOM. Keep scan_now of this scan for the next turn.
+             * See .claude/skills/lidar-f446 and robot-dsp. */
+            last_scan_seq = r.seq;
+            scan_done_tick = osKernelGetTickCount();
+            scan_busy = 0;
+        }
+        print_scan_json(r.seq, r.heading_cdeg, length, width);   /* for scan_viewer.py */
+    }
+}
+
+/* B1 (blue button, PC13, EXTI15_10): bench trigger for a scan print. */
+void HAL_GPIO_EXTI_Callback(uint16_t GPIO_Pin)
+{
+    if (GPIO_Pin == B1_Pin) {
+        static uint8_t bench_seq;
+        scan_req_t r = { bench_seq++, 0, 0 };
+        osMessageQueuePut(scan_q, &amp;r, 0, 0);
+    }
+}
+
+/* ------------------------------------------------------------------ start */
+
+void app_start(void)
+{
+    static const osMutexAttr_t log_attr = { .name = &quot;log&quot;, .attr_bits = osMutexRecursive };
+    static const osThreadAttr_t rx_attr     = { .name = &quot;lidar_rx&quot;, .stack_size = 1024, .priority = osPriorityHigh };
+    static const osThreadAttr_t spin_attr   = { .name = &quot;spin&quot;,     .stack_size = 1024, .priority = osPriorityAboveNormal };
+    static const osThreadAttr_t status_attr = { .name = &quot;status&quot;,   .stack_size = 2048, .priority = osPriorityNormal };
+    static const osThreadAttr_t scan_attr   = { .name = &quot;scan&quot;,     .stack_size = 2048, .priority = osPriorityBelowNormal };
+
+    dwt_init();
+    log_mtx = osMutexNew(&amp;log_attr);
+    rev_mtx = osMutexNew(NULL);
+    can_mtx = osMutexNew(NULL);
+    scan_q  = osMessageQueueNew(4, sizeof(scan_req_t), NULL);
+
+    printf(&quot;\r\nlidar_f446 up: SYSCLK %lu Hz, APB1 %lu Hz, APB2 %lu Hz\r\n&quot;,
+           (unsigned long)HAL_RCC_GetSysClockFreq(), (unsigned long)HAL_RCC_GetPCLK1Freq(),
+           (unsigned long)HAL_RCC_GetPCLK2Freq());
+
+    rx_tid = osThreadNew(lidar_rx_thread, NULL, &amp;rx_attr);
+    osThreadNew(spin_thread,   NULL, &amp;spin_attr);
+    osThreadNew(status_thread, NULL, &amp;status_attr);
+    osThreadNew(scan_thread,   NULL, &amp;scan_attr);
+}
+</pre></div></details>
+      <details class="file"><summary><span class="fname">lds.h</span><span class="fdest">→ lidar_f446\Core\Inc\ · 38 lines</span><span class="fdesc">LDS02RR parser interface.</span></summary><div class="code"><button class="copy" type="button" data-copy="f-lds-h">Copy</button><pre id="f-lds-h">/*
+ * lds.h - LDS02RR packet parser and scan helpers (group 2, lidar node).
+ *
+ * Packet: 22 bytes = 0xFA, index 0xA0..0xF9, speed (RPM x 64, LE), 4 readings x 4 bytes,
+ * checksum (XV-11, LE). Raw angle of reading j = 4*(index-0xA0) + j, clockwise on the LDS02RR.
+ * See .claude/skills/lidar-f446/references/lds02rr.md for the details and the reasons.
+ */
+#ifndef LDS_H
+#define LDS_H
+
+#include &lt;stdbool.h&gt;
+#include &lt;stdint.h&gt;
+
+#define LDS_PKT_LEN   22
+#define LDS_PACKETS   90      /* per revolution */
+#define LDS_READINGS  360
+
+typedef struct {
+    uint8_t  buf[LDS_PKT_LEN];
+    uint8_t  pkt[LDS_PKT_LEN];   /* last valid packet, stable until the next valid one */
+    uint8_t  n;
+    uint32_t ok;                 /* packets with a good checksum */
+    uint32_t bad;                /* packets dropped for a bad checksum (OPT-4) */
+} lds_parser_t;
+
+void     lds_parser_init(lds_parser_t *p);
+bool     lds_feed(lds_parser_t *p, uint8_t byte);      /* true: p-&gt;pkt holds a new valid packet */
+bool     lds_checksum_ok(const uint8_t *pkt);
+uint8_t  lds_index(const uint8_t *pkt);                 /* 0..89 */
+float    lds_rpm(const uint8_t *pkt);                   /* motor speed from the packet */
+void     lds_store(const uint8_t *pkt, uint16_t raw[LDS_READINGS]);   /* 4 readings, invalid -&gt; 0 */
+
+/* Contract order (reading i at i degrees CCW from the robot front) from raw (sensor) order.
+ * raw_clockwise = 1 for the LDS02RR: d[i] = raw[(front_offset - i) mod 360]. */
+void     lds_to_contract(const uint16_t raw[LDS_READINGS], int front_offset, int raw_clockwise,
+                         uint16_t out[LDS_READINGS]);
+
+#endif /* LDS_H */
+</pre></div></details>
+      <details class="file"><summary><span class="fname">lds.c</span><span class="fdest">→ lidar_f446\Core\Src\ · 87 lines</span><span class="fdesc">Packet sync, XV-11 checksum, decoding, contract ordering. No HAL, so it also runs on a PC.</span></summary><div class="code"><button class="copy" type="button" data-copy="f-lds-c">Copy</button><pre id="f-lds-c">/*
+ * lds.c - LDS02RR packet parser and scan helpers (group 2, lidar node).
+ * Pure C, no HAL: the same file compiles on the laptop for testing.
+ */
+#include &quot;lds.h&quot;
+#include &lt;string.h&gt;
+
+#define LDS_START   0xFA
+#define LDS_IDX_LO  0xA0
+#define LDS_IDX_HI  0xF9
+#define RANGE_MIN   150
+#define RANGE_MAX   6000
+
+void lds_parser_init(lds_parser_t *p) { memset(p, 0, sizeof *p); }
+
+/* XV-11 checksum over the first 20 bytes, compared with bytes 20-21. */
+bool lds_checksum_ok(const uint8_t *pkt)
+{
+    uint32_t chk32 = 0;
+    for (int i = 0; i &lt; 10; i++) {
+        uint32_t w = (uint32_t)pkt[2 * i] | ((uint32_t)pkt[2 * i + 1] &lt;&lt; 8);
+        chk32 = (chk32 &lt;&lt; 1) + w;
+    }
+    uint32_t c = ((chk32 &amp; 0x7FFFu) + (chk32 &gt;&gt; 15)) &amp; 0x7FFFu;
+    return pkt[20] == (uint8_t)(c &amp; 0xFFu) &amp;&amp; pkt[21] == (uint8_t)(c &gt;&gt; 8);
+}
+
+/* Replay bytes 1..21 of a failed packet: a start byte inside it may begin the real packet.
+ * 21 bytes can never complete a packet, so this cannot recurse more than one level. */
+static void lds_resync(lds_parser_t *p)
+{
+    uint8_t tmp[LDS_PKT_LEN - 1];
+    memcpy(tmp, p-&gt;buf + 1, sizeof tmp);
+    p-&gt;n = 0;
+    for (unsigned i = 0; i &lt; sizeof tmp; i++) (void)lds_feed(p, tmp[i]);
+}
+
+bool lds_feed(lds_parser_t *p, uint8_t b)
+{
+    if (p-&gt;n == 0) {
+        if (b == LDS_START) p-&gt;buf[p-&gt;n++] = b;
+        return false;
+    }
+    if (p-&gt;n == 1 &amp;&amp; (b &lt; LDS_IDX_LO || b &gt; LDS_IDX_HI)) {   /* not an index byte */
+        p-&gt;n = 0;
+        return lds_feed(p, b);                               /* it may be a new start */
+    }
+    p-&gt;buf[p-&gt;n++] = b;
+    if (p-&gt;n &lt; LDS_PKT_LEN) return false;
+    if (lds_checksum_ok(p-&gt;buf)) {
+        memcpy(p-&gt;pkt, p-&gt;buf, LDS_PKT_LEN);
+        p-&gt;n = 0;
+        p-&gt;ok++;
+        return true;
+    }
+    p-&gt;bad++;
+    lds_resync(p);
+    return false;
+}
+
+uint8_t lds_index(const uint8_t *pkt) { return (uint8_t)(pkt[1] - LDS_IDX_LO); }
+
+float lds_rpm(const uint8_t *pkt)
+{
+    return (float)((uint16_t)(pkt[2] | (pkt[3] &lt;&lt; 8))) / 64.0f;
+}
+
+void lds_store(const uint8_t *pkt, uint16_t raw[LDS_READINGS])
+{
+    unsigned base = 4u * lds_index(pkt);
+    for (unsigned j = 0; j &lt; 4; j++) {
+        const uint8_t *q = pkt + 4 + 4 * j;
+        uint16_t d = (q[1] &amp; 0xC0u) ? 0 : (uint16_t)(q[0] | ((q[1] &amp; 0x3Fu) &lt;&lt; 8));  /* bit7 invalid, bit6 weak */
+        raw[base + j] = (d &gt;= RANGE_MIN &amp;&amp; d &lt;= RANGE_MAX) ? d : 0;
+    }
+}
+
+void lds_to_contract(const uint16_t raw[LDS_READINGS], int front_offset, int raw_clockwise,
+                     uint16_t out[LDS_READINGS])
+{
+    for (int i = 0; i &lt; LDS_READINGS; i++) {
+        int a = raw_clockwise ? (front_offset - i) : (front_offset + i);
+        a %= LDS_READINGS;
+        if (a &lt; 0) a += LDS_READINGS;
+        out[i] = raw[a];
+    }
+}
+</pre></div></details>
+      <details class="file"><summary><span class="fname">robot_can.h</span><span class="fdest">→ lidar_f446\Core\Inc\ · 186 lines</span><span class="fdesc">Every CAN frame of the contract: pack and unpack, little-endian. Same file on all three boards.</span></summary><div class="code"><button class="copy" type="button" data-copy="f-robot_can-h">Copy</button><pre id="f-robot_can-h">/*
+ * robot_can.h - CAN frames of the room-mapping robot (specification Section 4.1).
+ *
+ * Header-only, no dependencies beyond &lt;stdint.h&gt;/&lt;stdbool.h&gt;. Works the same on the
+ * ESP32 (ESP-IDF TWAI) and the STM32F446 (HAL bxCAN): pack into an 8-byte buffer, hand
+ * the buffer and the returned DLC to the driver; on receive, pass the ID&#x27;s buffer and DLC
+ * to the matching unpack function, which returns false if the frame is too short.
+ *
+ * Fields are little-endian, packed byte by byte; never memcpy a struct onto the wire.
+ * Keep one copy of this file in every firmware project and change it only when all three
+ * groups have agreed the contract change.
+ */
+#ifndef ROBOT_CAN_H
+#define ROBOT_CAN_H
+
+#include &lt;stdbool.h&gt;
+#include &lt;stdint.h&gt;
+
+#ifdef __cplusplus
+extern &quot;C&quot; {
+#endif
+
+/* ---- identifiers, highest priority first ---- */
+enum {
+    RC_ID_STOP         = 0x010,
+    RC_ID_DRIVE_CMD    = 0x100,
+    RC_ID_ODOM         = 0x180,
+    RC_ID_SCAN_CMD     = 0x200,
+    RC_ID_LIDAR_STATUS = 0x280,
+    RC_ID_POWER        = 0x300,
+    RC_ID_SCAN_END     = 0x340,
+    RC_ID_ROOM         = 0x360,
+    RC_ID_SCAN_DATA    = 0x380,
+};
+
+/* ---- enumerations carried in the frames ---- */
+enum { RC_STOP_BUTTON = 1, RC_STOP_REMOTE = 2, RC_STOP_BATTERY = 3,
+       RC_STOP_WALL = 4, RC_STOP_NODE_SILENT = 5 };
+enum { RC_MODE_HOLD = 0, RC_MODE_SPEEDS = 1, RC_MODE_MOVE = 2, RC_MODE_TURN = 3 };
+enum { RC_ODOM_HOLDING = 0, RC_ODOM_MOVING = 1, RC_ODOM_MOVE_DONE = 2, RC_ODOM_STOPPED = 3 };
+enum { RC_LIDAR_SPINUP = 0, RC_LIDAR_READY = 1, RC_LIDAR_SCANNING = 2,
+       RC_LIDAR_SCAN_DONE = 3, RC_LIDAR_FAULT = 4 };
+enum { RC_POWER_OK = 0, RC_POWER_LOW = 1, RC_POWER_CRITICAL = 2 };
+
+#define RC_SCAN_BLOCKS   120     /* SCAN_DATA blocks 0..119, 3 readings each */
+#define RC_SCAN_READINGS 360
+#define RC_HC_NONE       0x7FFF  /* SCAN_END bytes 5-6 when no corrected heading is kept */
+
+/* ---- DLC of each frame ---- */
+enum {
+    RC_DLC_STOP = 1, RC_DLC_DRIVE_CMD = 6, RC_DLC_ODOM = 8, RC_DLC_SCAN_CMD = 1,
+    RC_DLC_LIDAR_STATUS = 6, RC_DLC_POWER = 5, RC_DLC_SCAN_END = 7, RC_DLC_ROOM = 5,
+    RC_DLC_SCAN_DATA = 8,
+};
+
+/* ---- little-endian helpers ---- */
+static inline void rc_put_u16(uint8_t *p, uint16_t v) { p[0] = (uint8_t)v; p[1] = (uint8_t)(v &gt;&gt; 8); }
+static inline uint16_t rc_get_u16(const uint8_t *p) { return (uint16_t)(p[0] | ((uint16_t)p[1] &lt;&lt; 8)); }
+static inline void rc_put_i16(uint8_t *p, int16_t v) { rc_put_u16(p, (uint16_t)v); }
+static inline int16_t rc_get_i16(const uint8_t *p) { return (int16_t)rc_get_u16(p); }
+
+/* ---- frame contents ---- */
+typedef struct { uint8_t reason; } rc_stop_t;
+typedef struct { uint8_t mode; uint8_t seq; int16_t a; int16_t b; } rc_drive_cmd_t;
+typedef struct { int16_t x_mm; int16_t y_mm; int16_t heading_cdeg; uint8_t state; uint8_t cmd_seq; } rc_odom_t;
+typedef struct { uint8_t seq; } rc_scan_cmd_t;
+typedef struct { uint16_t speed_drpm; uint16_t front_mm; uint8_t state; uint8_t last_scan_seq; } rc_lidar_status_t;
+typedef struct { uint16_t pack_mv; uint16_t rail5_mv; uint8_t state; } rc_power_t;
+typedef struct { uint8_t seq; int16_t turn_deg; int16_t corr_e4; int16_t hc_cdeg; } rc_scan_end_t;
+typedef struct { uint8_t seq; uint16_t length_mm; uint16_t width_mm; } rc_room_t;
+typedef struct { uint8_t seq; uint8_t block; uint16_t d_mm[3]; } rc_scan_data_t;
+
+/* ---- pack: write into buf[8], return the DLC ---- */
+static inline uint8_t rc_pack_stop(const rc_stop_t *m, uint8_t *buf)
+{ buf[0] = m-&gt;reason; return RC_DLC_STOP; }
+
+static inline uint8_t rc_pack_drive_cmd(const rc_drive_cmd_t *m, uint8_t *buf)
+{ buf[0] = m-&gt;mode; buf[1] = m-&gt;seq; rc_put_i16(buf + 2, m-&gt;a); rc_put_i16(buf + 4, m-&gt;b); return RC_DLC_DRIVE_CMD; }
+
+static inline uint8_t rc_pack_odom(const rc_odom_t *m, uint8_t *buf)
+{
+    rc_put_i16(buf + 0, m-&gt;x_mm); rc_put_i16(buf + 2, m-&gt;y_mm); rc_put_i16(buf + 4, m-&gt;heading_cdeg);
+    buf[6] = m-&gt;state; buf[7] = m-&gt;cmd_seq; return RC_DLC_ODOM;
+}
+
+static inline uint8_t rc_pack_scan_cmd(const rc_scan_cmd_t *m, uint8_t *buf)
+{ buf[0] = m-&gt;seq; return RC_DLC_SCAN_CMD; }
+
+static inline uint8_t rc_pack_lidar_status(const rc_lidar_status_t *m, uint8_t *buf)
+{
+    rc_put_u16(buf + 0, m-&gt;speed_drpm); rc_put_u16(buf + 2, m-&gt;front_mm);
+    buf[4] = m-&gt;state; buf[5] = m-&gt;last_scan_seq; return RC_DLC_LIDAR_STATUS;
+}
+
+static inline uint8_t rc_pack_power(const rc_power_t *m, uint8_t *buf)
+{ rc_put_u16(buf + 0, m-&gt;pack_mv); rc_put_u16(buf + 2, m-&gt;rail5_mv); buf[4] = m-&gt;state; return RC_DLC_POWER; }
+
+static inline uint8_t rc_pack_scan_end(const rc_scan_end_t *m, uint8_t *buf)
+{
+    buf[0] = m-&gt;seq; rc_put_i16(buf + 1, m-&gt;turn_deg); rc_put_i16(buf + 3, m-&gt;corr_e4);
+    rc_put_i16(buf + 5, m-&gt;hc_cdeg); return RC_DLC_SCAN_END;
+}
+
+static inline uint8_t rc_pack_room(const rc_room_t *m, uint8_t *buf)
+{ buf[0] = m-&gt;seq; rc_put_u16(buf + 1, m-&gt;length_mm); rc_put_u16(buf + 3, m-&gt;width_mm); return RC_DLC_ROOM; }
+
+static inline uint8_t rc_pack_scan_data(const rc_scan_data_t *m, uint8_t *buf)
+{
+    buf[0] = m-&gt;seq; buf[1] = m-&gt;block;
+    rc_put_u16(buf + 2, m-&gt;d_mm[0]); rc_put_u16(buf + 4, m-&gt;d_mm[1]); rc_put_u16(buf + 6, m-&gt;d_mm[2]);
+    return RC_DLC_SCAN_DATA;
+}
+
+/* ---- unpack: return false if the frame is shorter than the contract says ---- */
+static inline bool rc_unpack_stop(const uint8_t *buf, uint8_t dlc, rc_stop_t *m)
+{ if (dlc &lt; RC_DLC_STOP) return false; m-&gt;reason = buf[0]; return true; }
+
+static inline bool rc_unpack_drive_cmd(const uint8_t *buf, uint8_t dlc, rc_drive_cmd_t *m)
+{
+    if (dlc &lt; RC_DLC_DRIVE_CMD) return false;
+    m-&gt;mode = buf[0]; m-&gt;seq = buf[1]; m-&gt;a = rc_get_i16(buf + 2); m-&gt;b = rc_get_i16(buf + 4); return true;
+}
+
+static inline bool rc_unpack_odom(const uint8_t *buf, uint8_t dlc, rc_odom_t *m)
+{
+    if (dlc &lt; RC_DLC_ODOM) return false;
+    m-&gt;x_mm = rc_get_i16(buf + 0); m-&gt;y_mm = rc_get_i16(buf + 2); m-&gt;heading_cdeg = rc_get_i16(buf + 4);
+    m-&gt;state = buf[6]; m-&gt;cmd_seq = buf[7]; return true;
+}
+
+static inline bool rc_unpack_scan_cmd(const uint8_t *buf, uint8_t dlc, rc_scan_cmd_t *m)
+{ if (dlc &lt; RC_DLC_SCAN_CMD) return false; m-&gt;seq = buf[0]; return true; }
+
+static inline bool rc_unpack_lidar_status(const uint8_t *buf, uint8_t dlc, rc_lidar_status_t *m)
+{
+    if (dlc &lt; RC_DLC_LIDAR_STATUS) return false;
+    m-&gt;speed_drpm = rc_get_u16(buf + 0); m-&gt;front_mm = rc_get_u16(buf + 2);
+    m-&gt;state = buf[4]; m-&gt;last_scan_seq = buf[5]; return true;
+}
+
+static inline bool rc_unpack_power(const uint8_t *buf, uint8_t dlc, rc_power_t *m)
+{
+    if (dlc &lt; RC_DLC_POWER) return false;
+    m-&gt;pack_mv = rc_get_u16(buf + 0); m-&gt;rail5_mv = rc_get_u16(buf + 2); m-&gt;state = buf[4]; return true;
+}
+
+static inline bool rc_unpack_scan_end(const uint8_t *buf, uint8_t dlc, rc_scan_end_t *m)
+{
+    if (dlc &lt; 5) return false;                       /* hc (bytes 5-6) is optional */
+    m-&gt;seq = buf[0]; m-&gt;turn_deg = rc_get_i16(buf + 1); m-&gt;corr_e4 = rc_get_i16(buf + 3);
+    m-&gt;hc_cdeg = (dlc &gt;= RC_DLC_SCAN_END) ? rc_get_i16(buf + 5) : (int16_t)RC_HC_NONE;
+    return true;
+}
+
+static inline bool rc_unpack_room(const uint8_t *buf, uint8_t dlc, rc_room_t *m)
+{
+    if (dlc &lt; RC_DLC_ROOM) return false;
+    m-&gt;seq = buf[0]; m-&gt;length_mm = rc_get_u16(buf + 1); m-&gt;width_mm = rc_get_u16(buf + 3); return true;
+}
+
+static inline bool rc_unpack_scan_data(const uint8_t *buf, uint8_t dlc, rc_scan_data_t *m)
+{
+    if (dlc &lt; RC_DLC_SCAN_DATA) return false;
+    m-&gt;seq = buf[0]; m-&gt;block = buf[1];
+    m-&gt;d_mm[0] = rc_get_u16(buf + 2); m-&gt;d_mm[1] = rc_get_u16(buf + 4); m-&gt;d_mm[2] = rc_get_u16(buf + 6);
+    return true;
+}
+
+/* ---- unit helpers ---- */
+
+/* Wrap degrees to [-180, 180) and convert to the int16 0.01-degree field of ODOM / SCAN_END. */
+static inline int16_t rc_deg_to_cdeg(float deg)
+{
+    while (deg &gt;= 180.0f) deg -= 360.0f;
+    while (deg &lt; -180.0f) deg += 360.0f;
+    float c = deg * 100.0f;
+    return (int16_t)(c &gt;= 0.0f ? c + 0.5f : c - 0.5f);
+}
+
+static inline float rc_cdeg_to_deg(int16_t cdeg) { return (float)cdeg * 0.01f; }
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif /* ROBOT_CAN_H */
+</pre></div></details>
+      <details class="file"><summary><span class="fname">scan_proc.h</span><span class="fdest">→ lidar_f446\Core\Inc\ · 129 lines</span><span class="fdesc">Front distance, ROOM length/width, DSP-L turn and corr, in float. Matches the Python references.</span></summary><div class="code"><button class="copy" type="button" data-copy="f-scan_proc-h">Copy</button><pre id="f-scan_proc-h">/*
+ * scan_proc.h - the F446&#x27;s scan computations, as a reference (spec Section 4.3 and DSP-L).
+ *
+ *   scan_front_distance()  LIDAR_STATUS bytes 2-3 (LID-6)
+ *   scan_side(), scan_room()  ROOM length/width (LID-7)
+ *   scan_turn()            SCAN_END turn and corr (DSP-L-3)
+ *
+ * Input scans are in contract order: d[i] = distance in mm at i degrees CCW from the robot
+ * front, 0 = no reading. Pure C99 + &lt;math.h&gt;, float only (the Cortex-M4F FPU is single
+ * precision), no allocation, no RTOS calls: call from the scan/status threads.
+ *
+ * Checked on the laptop against robot-contract/scripts/scan_geometry.py and
+ * robot-dsp/scripts/scan_xcorr.py by scripts/check_scan_proc.py (gcc). Re-run it after any change.
+ * Known difference: ties at exactly .5 mm round half-up here and half-to-even in Python, so
+ * ROOM can differ by 1 mm.
+ */
+#ifndef SCAN_PROC_H
+#define SCAN_PROC_H
+
+#include &lt;math.h&gt;
+#include &lt;stdbool.h&gt;
+#include &lt;stdint.h&gt;
+
+#define SCAN_N            360
+#define SCAN_RANGE_MIN_MM 150
+#define SCAN_RANGE_MAX_MM 6000
+#define SCAN_LATERAL_MM   200.0f   /* front-distance corridor half-width */
+#define SCAN_SECTOR_DEG   5        /* +/- degrees for a wall&#x27;s median */
+#define SCAN_SWAP_DEG     45.0f
+
+static inline bool scan_valid(uint16_t v) { return v &gt;= SCAN_RANGE_MIN_MM &amp;&amp; v &lt;= SCAN_RANGE_MAX_MM; }
+
+/* Smallest d cos(theta) over valid readings with |theta| &lt; 90 deg and |d sin(theta)| &lt;= 200 mm. */
+static inline uint16_t scan_front_distance(const uint16_t d[SCAN_N])
+{
+    float best = -1.0f;
+    for (int a = -89; a &lt;= 89; a++) {
+        uint16_t v = d[(a + SCAN_N) % SCAN_N];
+        if (!scan_valid(v)) continue;
+        float t = (float)a * 0.017453292519943295f;
+        if (fabsf((float)v * sinf(t)) &lt;= SCAN_LATERAL_MM) {
+            float fwd = (float)v * cosf(t);
+            if (best &lt; 0.0f || fwd &lt; best) best = fwd;
+        }
+    }
+    return best &lt; 0.0f ? 0 : (uint16_t)floorf(best + 0.5f);
+}
+
+/* Median of the valid readings within +/-5 deg of `center`, in mm (x.5 possible); 0 if none. */
+static inline float scan_side(const uint16_t d[SCAN_N], int center)
+{
+    uint16_t v[2 * SCAN_SECTOR_DEG + 1];
+    int n = 0;
+    for (int k = -SCAN_SECTOR_DEG; k &lt;= SCAN_SECTOR_DEG; k++) {
+        uint16_t x = d[((center + k) % SCAN_N + SCAN_N) % SCAN_N];
+        if (scan_valid(x)) v[n++] = x;
+    }
+    if (n == 0) return 0.0f;
+    for (int i = 1; i &lt; n; i++) {                        /* insertion sort, at most 11 values */
+        uint16_t x = v[i]; int j = i - 1;
+        while (j &gt;= 0 &amp;&amp; v[j] &gt; x) { v[j + 1] = v[j]; j--; }
+        v[j + 1] = x;
+    }
+    return (n % 2) ? (float)v[n / 2] : 0.5f * ((float)v[n / 2 - 1] + (float)v[n / 2]);
+}
+
+/* ROOM: length along x, width along y, from the scan and the ODOM heading held at SCAN_CMD. */
+static inline void scan_room(const uint16_t d[SCAN_N], float heading_deg,
+                             uint16_t *length_mm, uint16_t *width_mm, float sides_out[4])
+{
+    float f = scan_side(d, 0), lf = scan_side(d, 90), b = scan_side(d, 180), rt = scan_side(d, 270);
+    float along = (f &gt; 0.0f &amp;&amp; b &gt; 0.0f) ? f + b : 0.0f;
+    float across = (lf &gt; 0.0f &amp;&amp; rt &gt; 0.0f) ? lf + rt : 0.0f;
+    float hh = fabsf(fmodf(fmodf(heading_deg + 180.0f, 360.0f) + 360.0f, 360.0f) - 180.0f);
+    if (hh &gt; SCAN_SWAP_DEG &amp;&amp; hh &lt; 180.0f - SCAN_SWAP_DEG) { float t = along; along = across; across = t; }
+    *length_mm = (uint16_t)floorf(along + 0.5f);
+    *width_mm = (uint16_t)floorf(across + 0.5f);
+    if (sides_out) { sides_out[0] = f; sides_out[1] = lf; sides_out[2] = b; sides_out[3] = rt; }
+}
+
+/* Centre a scan for the correlation: invalid readings become the valid mean (&quot;fill&quot;), so after
+ * mean removal they are exactly 0 and contribute nothing. Returns sum of squares. */
+static inline float scan_center(const uint16_t d[SCAN_N], float out[SCAN_N])
+{
+    float sum = 0.0f; int n = 0;
+    for (int i = 0; i &lt; SCAN_N; i++) if (scan_valid(d[i])) { sum += (float)d[i]; n++; }
+    float mean = n ? sum / (float)n : 0.0f, ss = 0.0f;
+    for (int i = 0; i &lt; SCAN_N; i++) {
+        out[i] = scan_valid(d[i]) ? (float)d[i] - mean : 0.0f;
+        ss += out[i] * out[i];
+    }
+    return ss;
+}
+
+/*
+ * DSP-L: turn (deg CCW, [-180, 180)) and normalized correlation between scan `a` (before) and
+ * `b` (after), searched over around_deg - window .. around_deg + window, in that order, keeping the
+ * first maximum (same as NumPy&#x27;s argmax in scan_xcorr.py).
+ *     r(t) = sum_j a&#x27;[(j+t) % 360] b&#x27;[j] / sqrt(sum a&#x27;^2 * sum b&#x27;^2)
+ * Work buffers ca/cb (360 floats each) are passed in so they can be static.
+ * Returns false if either scan has no variance (all invalid or flat).
+ */
+static inline bool scan_turn(const uint16_t a[SCAN_N], const uint16_t b[SCAN_N],
+                             int around_deg, int window, float ca[SCAN_N], float cb[SCAN_N],
+                             int16_t *turn_deg, float *corr)
+{
+    float den = sqrtf(scan_center(a, ca) * scan_center(b, cb));
+    if (den &lt;= 0.0f) return false;
+    float best = -2.0f; int best_t = 0;
+    for (int k = -window; k &lt;= window; k++) {
+        int t = ((around_deg + k) % SCAN_N + SCAN_N) % SCAN_N;
+        float acc = 0.0f;
+        int idx = t;                                     /* a index = (j + t) % 360 */
+        for (int j = 0; j &lt; SCAN_N; j++) {
+            acc += ca[idx] * cb[j];
+            if (++idx == SCAN_N) idx = 0;
+        }
+        float r = acc / den;
+        if (r &gt; best) { best = r; best_t = t; }
+    }
+    *turn_deg = (int16_t)(((best_t + 180) % SCAN_N) - 180);
+    *corr = best;
+    return true;
+}
+
+/* SCAN_END corr field: coefficient x 10000 as int16. */
+static inline int16_t scan_corr_e4(float corr) { return (int16_t)floorf(corr * 10000.0f + 0.5f); }
+
+#endif /* SCAN_PROC_H */
+</pre></div></details>
+    </section>
+
+    <footer>
+      Every value here was checked against the Nucleo manual (UM1724 Table 19 and section 7), RM0390, CubeMX's STM32F446 pin database, and the
+      Nucleo-F446RE board preset. The drop-in code compiles with zero warnings (<code>-Wall -Wextra -Wdouble-promotion -Wshadow</code>) on GNU Tools for STM32 14.3
+      against ST's F4 HAL v1.8.6 and CMSIS 5.9, and the parser matches the Python reference byte for byte.
+      The CubeMX field names and preset values in section 2 come from the STM32CubeMX 6.18.1 database and NUCLEO-F446RE board preset installed on the group laptop.
+      On 23 November 2026 section 2 was carried out on the group laptop and every value was confirmed in the generated code (step 2.12).
+      The code has not yet run on the board, and another CubeMX version may word a few fields differently.
+    </footer>
+  </main>
+</div>
+
+<script>
+(function () {
+  var KEY = "lidar-bringup-v1";
+  var state = {};
+  try { state = JSON.parse(localStorage.getItem(KEY) || "{}") || {}; } catch (e) { state = {}; }
+  var boxes = Array.prototype.slice.call(document.querySelectorAll("input.done"));
+  function save() { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {} }
+  function update() {
+    var n = boxes.filter(function (b) { return b.checked; }).length;
+    document.getElementById("progress-count").textContent = n;
+    document.getElementById("progress-total").textContent = boxes.length;
+    document.getElementById("progress-bar").style.width = (boxes.length ? (n / boxes.length) * 100 : 0) + "%";
+    boxes.forEach(function (b) { var s = b.closest(".step"); if (s) s.classList.toggle("is-done", b.checked); });
+  }
+  boxes.forEach(function (b) {
+    b.checked = !!state[b.id];
+    b.addEventListener("change", function () { state[b.id] = b.checked; save(); update(); });
+  });
+  document.getElementById("reset-progress").addEventListener("click", function () {
+    state = {}; boxes.forEach(function (b) { b.checked = false; }); save(); update();
+  });
+  update();
+
+  function selectEl(el) {
+    var r = document.createRange(); r.selectNodeContents(el);
+    var s = window.getSelection(); s.removeAllRanges(); s.addRange(r);
+  }
+  document.querySelectorAll("[data-copy]").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      var el = document.getElementById(btn.getAttribute("data-copy"));
+      var text = el.textContent;
+      function done(label) { btn.textContent = label; setTimeout(function () { btn.textContent = "Copy"; }, 1500); }
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(function () { done("Copied"); }, function () { selectEl(el); done("Selected"); });
+      } else { selectEl(el); done("Selected"); }
+    });
+  });
+})();
+</script>
+</body>
+</html>

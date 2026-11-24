@@ -1,0 +1,19 @@
+# CubeIDE build output (rebuilt by Project -> Build)
+lidar_f446/Debug/
+lidar_f446/Release/
+
+# Python
+__pycache__/
+*.pyc
+
+# Backups and duplicate downloads
+*.bak
+*.bak-*
+* (1).pdf
+
+# Claude Code per-user settings
+.claude/settings.local.json
+
+# Windows
+Thumbs.db
+desktop.ini
