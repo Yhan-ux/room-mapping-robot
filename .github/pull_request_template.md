@@ -34,7 +34,7 @@ paste the log here
 
 - [ ] One topic only; the title says what it does
 - [ ] Builds with no new warnings (`idf.py build` / CubeIDE *Build Project*)
-- [ ] Only files in my group's folder, or a reviewer from each affected group is requested
+- [ ] Only files in my group's folder (group 3: the *Folder guard* check must be green), or I am a maintainer changing shared files
 - [ ] No secrets (Wi-Fi password, tokens), no build output (`build/`, `Debug/`), no files over 50 MB
-- [ ] My group's README (status, members, numbers) and the root status board are updated if this changes what is done
+- [ ] My group's README (status, members, numbers) is updated if this changes what is done
 - [ ] I can explain every line of this change at the demo

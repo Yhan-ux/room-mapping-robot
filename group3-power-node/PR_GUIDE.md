@@ -6,18 +6,23 @@ group 3.
 ## Your rules
 
 - Branches start with **`g3/`**. Commit messages and PR titles start with **`G3:`**.
-- You own **`group3-power-node/`** and the skill `.claude/skills/power-node-dashboard/`. Anything else needs a reviewer from
-  the group that owns it (table in CONTRIBUTING).
+- **You may change only `group3-power-node/` and `.claude/skills/power-node-dashboard/`.** The *Folder guard* check on every
+  PR enforces it: if your PR touches any other file, the check turns red and a comment lists the files. Take them out
+  (`git checkout origin/main -- <file>`, commit, push) and it turns green. **Never merge a PR with a red Folder guard.**
+- Need something changed outside your folder (the contract, a shared guide, `.gitignore`, another group's files)? Open an
+  **Issue** saying what and why; the maintainers (group 2: `Yhan-ux`, `RoiNieva`) make the change.
 - One member of group 3 approves each PR, preferably one who did **not** write it, so two people can explain it.
+- Your status lives in the *Status* table of your own [`README.md`](README.md); update it there, not in the root README.
 - You are the only group that touches MQTT. Topics and payloads in spec Section 4.2 are part of the contract; extra topics
   are allowed only under your own name (e.g. `robot/power/debug`).
 
 ## Your first PR (everyone, 10 minutes)
 
 1. `git switch main` → `git pull` → `git switch -c g3/add-<yourname>`
-2. Add your name, GitHub username and main job to the *Members* table in [`README.md`](README.md).
-3. `git add group3-power-node/README.md` → `git commit -m "G3: add <yourname> to members"` → `git push -u origin g3/add-<yourname>`
-4. Open the PR, ask a groupmate to approve, then **Squash and merge**.
+2. In the *Members* table of [`README.md`](README.md), your name and username are already there: fill in your main job
+   (and correct your name if needed).
+3. `git add group3-power-node/README.md` → `git commit -m "G3: <yourname>'s main job"` → `git push -u origin g3/add-<yourname>`
+4. Open the PR, check that **Folder guard** is green, ask a groupmate to approve, then **Squash and merge**.
 
 ## Secrets: the one rule you cannot break
 

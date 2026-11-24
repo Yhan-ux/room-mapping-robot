@@ -18,6 +18,14 @@ Add yourself in your first PR (see [`PR_GUIDE.md`](PR_GUIDE.md)).
 | | | |
 | | | |
 
+## Status
+
+Keep this current in your PRs.
+
+| Date | Done | Next |
+|---|---|---|
+| 24 Nov | Guide and PR guide in the repository | Measure the motors and encoders; first motor spin, wheels up |
+
 ## Contents
 
 1. [What you deliver](#1-what-you-deliver)

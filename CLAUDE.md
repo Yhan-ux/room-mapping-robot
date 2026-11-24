@@ -19,6 +19,11 @@ subsystem-specific advice** (ask if their message and the files they touch do no
 Each group's code and guide are that group's own work. Help the person in front of you with their part; do not
 write another group's subsystem for them unless they are in that group.
 
+GitHub members: group 2 `Yhan-ux` (owner) and `RoiNieva` are the maintainers; group 3 is `W4H-0324`, `ceed-jay`,
+`KenEspera`. **Group 3 members may change only `group3-power-node/` and `.claude/skills/power-node-dashboard/`**
+(`.github/folder-guard.json`, checked by the Folder guard workflow). When helping one of them, keep every edit inside
+those paths; for anything else, draft an issue for the maintainers instead. Only the owner changes `.github/`.
+
 ## Rules for changes in this repository
 
 - **Git workflow (`CONTRIBUTING.md`):** never commit to or push `main`. Work on a branch named `g1/...`, `g2/...`, `g3/...`,
