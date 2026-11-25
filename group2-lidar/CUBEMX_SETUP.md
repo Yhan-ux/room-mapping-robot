@@ -16,7 +16,7 @@ project already exists in the repository, so a new teammate reads sections 0, 1 
 checked, 2.12); the empty project built clean in CubeIDE 2.3 on 24 Nov (0 errors, 0 warnings). Section 4's six files are
 copied and the two `freertos.c` lines added, and the build is clean. **T0 passed** on the board (SYSCLK 180 MHz, `state 4`
 after 3 s, `can tx 3 fail` +10/s, LD2 blinks, B1 prints a scan line). **T1 passed** (loopback: tx = rx,
-+10/s, fail 0). Next: CAN1 back to Normal, then T2 (optional, USB-serial adapter) or T3 (the real lidar).
++10/s, fail 0). CAN1 is back in Normal mode (25 Nov). Next: T2 (optional, USB-serial adapter) or T3 (the real lidar).
 Day log of 23-24 Nov: `group2-day-log-2026-11-23.pdf` (and `-minimal.pdf`, black and white) in this folder.
 
 New to CubeMX? Start with section 2.0, a short tour of the window and the words it uses. The same guide, with tick

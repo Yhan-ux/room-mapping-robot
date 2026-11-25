@@ -48,9 +48,9 @@ Add yourself in your first PR (see [`PR_GUIDE.md`](PR_GUIDE.md)).
   `lidar-bringup.html`), and the day log of 23-24 Nov.
 
 **Next, in order**
-1. **CAN1 back to Normal mode.** The committed `.ioc` and `can.c` are still on `CAN_MODE_LOOPBACK` from T1. In CubeMX:
-   *Connectivity → CAN1 → Parameter Settings → Operating Mode → Normal* → Ctrl+S → GENERATE CODE → F5 in CubeIDE → build.
-   Its own PR (`g2/can-normal-mode`).
+1. **CAN1 back in Normal mode** (25 Nov, `g2/can-normal-mode`): set in CubeMX and regenerated, so the `.ioc` and `can.c` say
+   `CAN_MODE_NORMAL`. With no other node on the bus the T0 pattern comes back (`tx 3 fail` +10/s), because nobody acknowledges
+   the frames. With `can_stub` connected, `fail` stays at 0 (T5).
 2. Build the interface board (MOSFET motor switch, connector), identify the lidar's pins with a multimeter, then **T3**.
 3. **LID-4:** the SCAN_DATA / SCAN_END / ROOM burst (marked `TODO` in `scan_thread`, `lidar_f446/Core/Src/app.c`).
 4. **T4** (live scan, front direction, LID-5/9) and **T5** against `can_stub`.
