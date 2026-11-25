@@ -579,7 +579,9 @@ show near **90**. If it shows near 270, set `LIDAR_RAW_CLOCKWISE 0` (keep the of
 
 **T5: against can_stub (SYS-5).** CAN Normal, can_stub ESP32 on the bus, both ends terminated (~60 ohm).
 The stub prints LIDAR_STATUS (0x280) every 100 ms: speed in 0.1 RPM, front distance, state. When the stub sends
-SCAN_CMD, the F446 prints the scan line with that seq, and LIDAR_STATUS byte 5 echoes the seq. Decode any frame with
+SCAN_CMD, the stub receives 120 SCAN_DATA (blocks 0..119), then SCAN_END, then ROOM, all with that seq. The F446 prints
+`scan <seq>: 122 frames sent in <about 125> ms` and the scan line, and LIDAR_STATUS byte 5 echoes the seq. Without a
+second node on the bus it prints `scan <seq>: stopped after 0 of 122 frames` instead. Decode any frame with
 `python .claude/skills/robot-contract/scripts/robot_can.py decode 280 "..."`.
 
 ## 6. If something is wrong
@@ -609,12 +611,14 @@ SCAN_CMD, the F446 prints the scan line with that seq, and LIDAR_STATUS byte 5 e
 
 ## 7. What is deliberately left for you (with pointers)
 
-In `app.c`, `scan_thread`, marked **TODO**:
-- **LID-4:** send SCAN_DATA blocks 0..119 (`rc_pack_scan_data` + `can_send`, check every return), then SCAN_END, then ROOM,
-  all with the command's seq.
+Done since this guide was written (in `app.c`, `scan_thread`; the copies in `drop-in/` and `lidar-bringup.html` are
+the originals with the TODO):
+- **LID-4:** SCAN_DATA blocks 0..119, then SCAN_END, then ROOM, all with the command's seq (`scan_send`). Each frame
+  is queued only after the previous one has left (`can_send_in_order`), so the burst keeps its order.
 - **DSP-L-3:** turn and corr against the previous scan with `scan_turn()` from `scan_proc.h`, `around` = ODOM's
-  heading change between the two SCAN_CMDs, into SCAN_END with `scan_corr_e4()`.
-- Then: the CAO-L measurements (DWT is already running, `dwt_init()`), and the interrupt-per-byte comparison build.
+  heading change between the two scans, into SCAN_END with `scan_corr_e4()`. The first scan after reset sends 0 and 0.
+
+Still left: the CAO-L measurements (DWT is already running, `dwt_init()`), and the interrupt-per-byte comparison build.
 
 The skills in `.claude/skills/` (lidar-f446, robot-dsp, robot-cao, robot-contract) explain each step. Ask Claude with
 those in mind.

@@ -7,9 +7,9 @@
  *   - lidar motor on TIM3_CH1 (PB4): open-loop kick, then PI on the packet RPM (LID-2)
  *   - LIDAR_STATUS every 100 ms on CAN1 with speed, front distance and state (LID-6)
  *   - ODOM heading and SCAN_CMD received from CAN
+ *   - on SCAN_CMD: 120 SCAN_DATA, then SCAN_END with the turn and corr (DSP-L-3), then ROOM (LID-4, LID-7)
  *   - on SCAN_CMD or the blue button B1: one JSON scan line on the VCP for scan_viewer.py (LID-9)
  *   - stats line every second on the VCP (USART2, 115200)
- * Left for the group (marked TODO): the CAN scan burst (LID-4) and SCAN_END turn/corr (DSP-L).
  *
  * Threads (SYS-1), CMSIS-RTOS2:
  *   lidar_rx  osPriorityHigh         thread flags from the UART RxEvent ISR   soft: keep up with 9,900 B/s
@@ -106,23 +106,55 @@ static void can_start(void)
     HAL_CAN_ActivateNotification(&hcan1, CAN_IT_RX_FIFO0_MSG_PENDING);
 }
 
-/* Thread context only. Waits up to timeout_ms for a free TX mailbox. */
-static bool can_send(uint16_t id, const uint8_t *data, uint8_t dlc, uint32_t timeout_ms)
+/* Thread context only. Waits up to timeout_ms for a free TX mailbox; *mbox = the mailbox used. */
+static bool can_queue(uint16_t id, const uint8_t *data, uint8_t dlc, uint32_t timeout_ms, uint32_t *mbox)
 {
     CAN_TxHeaderTypeDef h = { .StdId = id, .IDE = CAN_ID_STD, .RTR = CAN_RTR_DATA, .DLC = dlc,
                               .TransmitGlobalTime = DISABLE };
-    uint32_t mbox, t0 = osKernelGetTickCount();
+    uint32_t t0 = osKernelGetTickCount();
     bool ok = false;
     osMutexAcquire(can_mtx, osWaitForever);
     while (HAL_CAN_GetTxMailboxesFreeLevel(&hcan1) == 0u) {
         if (osKernelGetTickCount() - t0 >= timeout_ms) goto out;
         osDelay(1);
     }
-    ok = (HAL_CAN_AddTxMessage(&hcan1, &h, (uint8_t *)data, &mbox) == HAL_OK);
+    ok = (HAL_CAN_AddTxMessage(&hcan1, &h, (uint8_t *)data, mbox) == HAL_OK);
 out:
     osMutexRelease(can_mtx);
     if (ok) can_tx_ok++; else can_tx_fail++;
     return ok;
+}
+
+/* Thread context only. Queues the frame and returns; the hardware sends it when the bus allows. */
+static bool can_send(uint16_t id, const uint8_t *data, uint8_t dlc, uint32_t timeout_ms)
+{
+    uint32_t mbox;
+    return can_queue(id, data, dlc, timeout_ms, &mbox);
+}
+
+/* Thread context only. Queues the frame, then waits until it has left (another node acknowledged it).
+ * The scan burst sends every frame this way, so it keeps its order: blocks 0..119, SCAN_END, ROOM.
+ * Why: with Transmit FIFO Priority disabled, bxCAN sends its pending mailboxes lowest ID first, and
+ * equal IDs lowest mailbox number first (RM0390, CAN transmit priority). With several frames pending,
+ * block k+1 could leave before block k, and SCAN_END (0x340) or ROOM (0x360) before the last
+ * SCAN_DATA (0x380). One scan frame pending at a time also leaves two mailboxes free, so
+ * LIDAR_STATUS never waits for one and still wins arbitration over SCAN_DATA.
+ * A frame not gone within timeout_ms (no other node on the bus) is aborted and counted as failed. */
+static bool can_send_in_order(uint16_t id, const uint8_t *data, uint8_t dlc, uint32_t timeout_ms)
+{
+    uint32_t mbox, t0 = osKernelGetTickCount();
+    if (!can_queue(id, data, dlc, timeout_ms, &mbox)) return false;
+    while (HAL_CAN_IsTxMessagePending(&hcan1, mbox)) {
+        if (osKernelGetTickCount() - t0 >= timeout_ms) {
+            osMutexAcquire(can_mtx, osWaitForever);
+            HAL_CAN_AbortTxRequest(&hcan1, mbox);
+            osMutexRelease(can_mtx);
+            can_tx_fail++;
+            return false;
+        }
+        osDelay(1);                     /* sleep a tick; the frame itself takes ~0.25 ms on the bus */
+    }
+    return true;
 }
 
 void HAL_CAN_RxFifo0MsgPendingCallback(CAN_HandleTypeDef *hcan)
@@ -317,14 +349,64 @@ static void status_thread(void *arg)
 
 /* ------------------------------------------------------------------ scan: SCAN_CMD or B1 */
 
-static uint16_t scan_now[LDS_READINGS];
+#define SCAN_FRAMES        (RC_SCAN_BLOCKS + 2)   /* 120 SCAN_DATA + SCAN_END + ROOM */
+#define SCAN_FRAME_MS      20u     /* a scan frame not gone in this time stops the burst (no node on the bus) */
+#define TURN_WINDOW_DEG    30      /* DSP-L-3: search +/-30 deg around ODOM's turn */
+#define SCAN_FRESH_WAIT_MS 500u    /* longest wait for a revolution that finishes after the command */
 
-static void print_scan_json(uint8_t seq, int16_t h_cdeg, uint16_t length, uint16_t width)
+static uint16_t scan_now[LDS_READINGS];
+static uint16_t scan_prev[LDS_READINGS];                   /* previous scan, for the turn (DSP-L) */
+static float    turn_ca[LDS_READINGS], turn_cb[LDS_READINGS];   /* scan_turn work buffers */
+
+/* ODOM's turn from heading a to heading b (both 0.01 deg), wrapped to [-180, 180] and rounded to
+ * whole degrees: the centre of the turn search. Same as scan_xcorr.py's wrap(h1 - h0), except
+ * that an exact .5 rounds away from zero here and to even in Python; that changes the result only
+ * when the peak sits on the edge of the window. */
+static int odom_turn_deg(int16_t a_cdeg, int16_t b_cdeg)
 {
+    int32_t d = (int32_t)b_cdeg - (int32_t)a_cdeg;
+    while (d >= 18000) d -= 36000;
+    while (d < -18000) d += 36000;
+    return (int)((d >= 0 ? d + 50 : d - 50) / 100);
+}
+
+/* LID-4: SCAN_DATA blocks 0..119 (readings 3k, 3k+1, 3k+2), then SCAN_END, then ROOM, all with the
+ * command's seq. Returns the number of frames that left; SCAN_FRAMES means complete. Stops at the
+ * first frame that did not leave: the robot node drops an incomplete scan anyway. */
+static int scan_send(uint8_t seq, int16_t turn, int16_t corr_e4, uint16_t length, uint16_t width)
+{
+    uint8_t buf[8], dlc;
+    int sent = 0;
+    for (uint8_t k = 0; k < RC_SCAN_BLOCKS; k++) {
+        rc_scan_data_t m = { .seq = seq, .block = k,
+                             .d_mm = { scan_now[3u * k], scan_now[3u * k + 1u], scan_now[3u * k + 2u] } };
+        dlc = rc_pack_scan_data(&m, buf);
+        if (!can_send_in_order(RC_ID_SCAN_DATA, buf, dlc, SCAN_FRAME_MS)) return sent;
+        sent++;
+    }
+    rc_scan_end_t e = { .seq = seq, .turn_deg = turn, .corr_e4 = corr_e4, .hc_cdeg = (int16_t)RC_HC_NONE };
+    dlc = rc_pack_scan_end(&e, buf);
+    if (!can_send_in_order(RC_ID_SCAN_END, buf, dlc, SCAN_FRAME_MS)) return sent;
+    sent++;
+    rc_room_t room = { .seq = seq, .length_mm = length, .width_mm = width };
+    dlc = rc_pack_room(&room, buf);
+    if (!can_send_in_order(RC_ID_ROOM, buf, dlc, SCAN_FRAME_MS)) return sent;
+    return sent + 1;
+}
+
+/* One JSON line per scan for scan_viewer.py and scan_xcorr.py --consecutive. h has its 0.01 deg and
+ * corr its 4 decimals, printed from integers (this file avoids float printf). */
+static void print_scan_json(uint8_t seq, int16_t h_cdeg, uint16_t length, uint16_t width,
+                            int16_t turn, int16_t corr_e4)
+{
+    unsigned long ha = (unsigned long)(h_cdeg < 0 ? -(int32_t)h_cdeg : h_cdeg);
+    unsigned long ca = (unsigned long)(corr_e4 < 0 ? -(int32_t)corr_e4 : corr_e4);
     osMutexAcquire(log_mtx, osWaitForever);        /* recursive: printf inside takes it again */
-    printf("{\"seq\":%u,\"h\":%d,\"rpm\":%u,\"front\":%u,\"length\":%u,\"width\":%u,\"d\":[",
-           (unsigned)seq, (int)(h_cdeg / 100), (unsigned)(rpm_filt + 0.5f),
-           (unsigned)scan_front_distance(scan_now), (unsigned)length, (unsigned)width);
+    printf("{\"seq\":%u,\"h\":%s%lu.%02lu,\"rpm\":%u,\"front\":%u,\"length\":%u,\"width\":%u,"
+           "\"turn\":%d,\"corr\":%s%lu.%04lu,\"d\":[",
+           (unsigned)seq, h_cdeg < 0 ? "-" : "", ha / 100u, ha % 100u, (unsigned)(rpm_filt + 0.5f),
+           (unsigned)scan_front_distance(scan_now), (unsigned)length, (unsigned)width,
+           (int)turn, corr_e4 < 0 ? "-" : "", ca / 10000u, ca % 10000u);
     for (int i = 0; i < LDS_READINGS; i++) printf(i ? ",%u" : "%u", (unsigned)scan_now[i]);
     printf("]}\r\n");
     osMutexRelease(log_mtx);
@@ -334,40 +416,68 @@ static void scan_thread(void *arg)
 {
     (void)arg;
     scan_req_t r;
+    bool have_prev = false;
+    int16_t prev_h_cdeg = 0;
+
     for (;;) {
         if (osMessageQueueGet(scan_q, &r, NULL, osWaitForever) != osOK) continue;
+        if (r.from_can) scan_busy = 1;                 /* LIDAR_STATUS state 2 from SCAN_CMD until ROOM */
 
-        /* Wait for the next complete revolution after the command, so the scan is fresh. */
+        /* Wait for the next complete revolution after the command, so the scan is fresh. If none
+         * comes (lidar stopped or not connected), send all zeros (= no reading) rather than an old
+         * revolution taken at another pose. */
         uint32_t start = rev_count, t0 = osKernelGetTickCount();
-        while (rev_count == start && osKernelGetTickCount() - t0 < 500u) osDelay(5);
-        osMutexAcquire(rev_mtx, osWaitForever);
-        memcpy(scan_now, rev_latest, sizeof scan_now);
-        osMutexRelease(rev_mtx);
+        while (rev_count == start && osKernelGetTickCount() - t0 < SCAN_FRESH_WAIT_MS) osDelay(5);
+        if (rev_count != start) {
+            osMutexAcquire(rev_mtx, osWaitForever);
+            memcpy(scan_now, rev_latest, sizeof scan_now);
+            osMutexRelease(rev_mtx);
+        } else {
+            memset(scan_now, 0, sizeof scan_now);
+        }
 
         uint16_t length, width;
         scan_room(scan_now, (float)r.heading_cdeg * 0.01f, &length, &width, NULL);
 
+        /* DSP-L-3: turn since the previous scan, searched +/-30 deg around ODOM's turn between the two
+         * scans' held headings. Zeros are handled by scan_proc.h's fill rule (like scan_xcorr.py).
+         * No previous scan, or no valid readings in either scan: turn 0 and corr 0. */
+        int16_t turn = 0;
+        float corr = 0.0f;
+        if (have_prev) {
+            int around = odom_turn_deg(prev_h_cdeg, r.heading_cdeg);
+            (void)scan_turn(scan_prev, scan_now, around, TURN_WINDOW_DEG, turn_ca, turn_cb, &turn, &corr);
+        }
+        int16_t corr_e4 = scan_corr_e4(corr);
+        memcpy(scan_prev, scan_now, sizeof scan_prev);
+        prev_h_cdeg = r.heading_cdeg;
+        have_prev = true;
+
         if (r.from_can) {
-            scan_busy = 1;
-            /* TODO (LID-4, DSP-L-3): send SCAN_DATA blocks 0..119 with
-             * rc_pack_scan_data + can_send (check every return); then SCAN_END with scan_turn()
-             * against the previous scan (around = heading change since the previous SCAN_CMD);
-             * then ROOM. Keep scan_now of this scan for the next turn.
-             * See .claude/skills/lidar-f446 and robot-dsp. */
-            last_scan_seq = r.seq;
-            scan_done_tick = osKernelGetTickCount();
+            uint32_t t_burst = osKernelGetTickCount();
+            int sent = scan_send(r.seq, turn, corr_e4, length, width);
+            t_burst = osKernelGetTickCount() - t_burst;
+            if (sent == SCAN_FRAMES) {
+                last_scan_seq = r.seq;
+                scan_done_tick = osKernelGetTickCount();
+                printf("scan %u: %d frames sent in %lu ms\r\n", (unsigned)r.seq, sent, (unsigned long)t_burst);
+            } else {
+                printf("scan %u: stopped after %d of %d frames (no other node on the bus?)\r\n",
+                       (unsigned)r.seq, sent, SCAN_FRAMES);
+            }
             scan_busy = 0;
         }
-        print_scan_json(r.seq, r.heading_cdeg, length, width);   /* for scan_viewer.py */
+        print_scan_json(r.seq, r.heading_cdeg, length, width, turn, corr_e4);   /* for scan_viewer.py */
     }
 }
 
-/* B1 (blue button, PC13, EXTI15_10): bench trigger for a scan print. */
+/* B1 (blue button, PC13, EXTI15_10): bench trigger for a scan print, no CAN burst. It holds the
+ * latest ODOM heading like SCAN_CMD does (0 on the bench unless can_stub sends ODOM). */
 void HAL_GPIO_EXTI_Callback(uint16_t GPIO_Pin)
 {
     if (GPIO_Pin == B1_Pin) {
         static uint8_t bench_seq;
-        scan_req_t r = { bench_seq++, 0, 0 };
+        scan_req_t r = { bench_seq++, odom_heading_cdeg, 0 };
         osMessageQueuePut(scan_q, &r, 0, 0);
     }
 }
