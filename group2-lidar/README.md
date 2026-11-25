@@ -52,7 +52,8 @@ Add yourself in your first PR (see [`PR_GUIDE.md`](PR_GUIDE.md)).
    *Connectivity → CAN1 → Parameter Settings → Operating Mode → Normal* → Ctrl+S → GENERATE CODE → F5 in CubeIDE → build.
    Its own PR (`g2/can-normal-mode`).
 2. Build the interface board (MOSFET motor switch, connector), identify the lidar's pins with a multimeter, then **T3**.
-3. **LID-4:** the SCAN_DATA / SCAN_END / ROOM burst (marked `TODO` in `scan_thread`, `lidar_f446/Core/Src/app.c`).
+3. **LID-4:** the SCAN_DATA / SCAN_END / ROOM burst with the DSP-L turn/corr is written (`scan_thread`,
+   `lidar_f446/Core/Src/app.c`, branch `g2/scan-burst`). Test it on the board in T5 against `can_stub`.
 4. **T4** (live scan, front direction, LID-5/9) and **T5** against `can_stub`.
 5. **DSP-L:** protractor scan pairs, Python cross-correlation, then turn/corr on the F446 in SCAN_END.
 6. **CAO-L:** DWT cycle counts, an interrupt-per-byte build against DMA, the time budget.
@@ -126,7 +127,7 @@ Clock 180 MHz (HSE bypass from the ST-LINK), APB1 45 MHz, APB2 90 MHz. CMSIS-RTO
 | lidar_rx | High | thread flag from the UART RxEvent (DMA half, full, idle) | copy bytes out of the DMA ring, sync on 0xFA, checksum, build the revolution |
 | spin | AboveNormal | every 20 ms | open-loop kick until packets arrive, then PI on the packet RPM → TIM3 duty |
 | status | Normal | every 100 ms | front distance, LIDAR_STATUS on CAN, 1 Hz LD2 blink, stats line |
-| scan | BelowNormal | queue from the CAN RX ISR (SCAN_CMD) or B1 | scan line on the VCP; CAN burst still TODO |
+| scan | BelowNormal | queue from the CAN RX ISR (SCAN_CMD) or B1 | next revolution, ROOM, turn/corr against the previous scan; on SCAN_CMD 120 SCAN_DATA + SCAN_END + ROOM, one frame on the bus at a time; scan line on the VCP |
 
 Tunables are in `lidar_f446/Core/Inc/app.h`: `LIDAR_FRONT_OFFSET`, `LIDAR_RAW_CLOCKWISE`, `SPIN_KICK_DUTY`, `SPIN_KP`,
 `SPIN_KI`, `SPIN_PERIOD_MS`, `SPIN_FAULT_MS`.
