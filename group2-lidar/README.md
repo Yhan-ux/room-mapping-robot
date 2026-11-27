@@ -83,6 +83,7 @@ CUBEMX_SETUP.md             step-by-step setup and bring-up guide (start here)
 lidar-bringup.html          the same guide as a page with tick boxes, pin map and copyable files
 drop-in/                    the original copies of our six files (guide section 4)
 schematic/                  interface board schematic (SVG, HTML, PDF) and its generator
+schematic/kicad/            the same circuit as a KiCad 10 project with the lidar and Nucleo (open group2_lidar.kicad_pro)
 robot-3d.html               3D sketch of the robot and mast
 group2-day-log-*.pdf        what was done on 23-24 Nov
 ```
