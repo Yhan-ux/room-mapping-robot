@@ -1,0 +1,256 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#16191c">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Robot Dashboard</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='2' fill='%231b1f24'/%3E%3Ccircle cx='8' cy='8' r='3' fill='none' stroke='%23fff' stroke-width='1.5'/%3E%3Cpath d='M8 2v3' stroke='%23fff' stroke-width='1.5'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="banner" class="banner" hidden></div>
+
+<header class="topbar">
+  <div class="brand">
+    <div class="title">Room-mapping robot</div>
+    <div class="sub">Group 3 · dashboard and remote</div>
+  </div>
+  <div class="field pill" id="broker-pill" data-state="unknown" title="Connection to the MQTT broker">
+    <span class="field-k">Broker</span>
+    <span class="field-v"><span class="dot"></span><b id="broker-text">connecting</b></span>
+  </div>
+  <div class="field mode" id="mode-badge" data-mode="unknown" title="The mode the robot node reports on robot/mode">
+    <span class="field-k">Mode</span><span class="field-v" id="mode-text">—</span>
+  </div>
+  <div class="field room-top" title="Length × width from the latest scan (ROOM)">
+    <span class="field-k">Room</span><span class="field-v" id="room-top">—</span>
+  </div>
+  <div class="field rec" id="rec" data-rec="off">
+    <span class="field-k" id="rec-k">Recording</span>
+    <span class="field-v"><span class="rec-dot"></span><span id="rec-text">—</span></span>
+  </div>
+  <div class="field session" title="Time since the dashboard started">
+    <span class="field-k">Session</span><span class="field-v" id="session">00:00:00</span>
+  </div>
+  <div class="mini" id="mini" aria-label="status">
+    <span data-node="power"><span class="dot"></span>Node</span>
+    <span data-node="drive"><span class="dot"></span>Drive</span>
+    <span data-node="lidar"><span class="dot"></span>Lidar</span>
+    <b id="mini-batt">— V</b>
+  </div>
+  <div class="spacer"></div>
+  <div class="actions">
+    <button class="btn ghost" id="btn-phone" aria-label="Phone" title="Drive from a phone on the same Wi-Fi" hidden><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3h8a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zM11 18h2"/></svg><span>Phone</span></button>
+    <button class="btn ghost" id="btn-load" aria-label="Load file" data-laptop-only title="Draw a recorded scan file (OPT-5)"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7.5A1.5 1.5 0 0 1 4.5 6H9l2 2h8.5A1.5 1.5 0 0 1 21 9.5v8a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5z"/></svg><span>Load file</span></button>
+    <input type="file" id="file" accept=".jsonl,.json,.txt" hidden>
+    <button class="btn ghost" id="btn-png" aria-label="Save PNG" data-laptop-only title="Save the map as a PNG in group3-power-node/logs"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v10M7.5 9.5 12 14l4.5-4.5M5 19h14"/></svg><span>Save PNG</span></button>
+    <button class="btn ghost" id="btn-clear" aria-label="Clear map" data-laptop-only title="Remove the scans and the path from the map"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9.5 7V4.5h5V7M6.5 7l1 12.5h9l1-12.5"/></svg><span>Clear map</span></button>
+    <span class="sep" aria-hidden="true"></span>
+    <button class="btn ghost square" id="btn-help" title="Keyboard and mouse help (?)" aria-label="Keyboard and mouse help"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6.5h18v11H3zM6.5 10h1M10 10h1M13.5 10h1M17 10h.5M7.5 14h9"/></svg></button>
+    <button class="btn ghost square" id="btn-theme" title="Switch between light and dark" aria-label="Switch between light and dark">
+      <svg class="ic i-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M19.5 14.5A7.5 7.5 0 0 1 9.5 4.5a7.5 7.5 0 1 0 10 10z"/></svg>
+      <svg class="ic i-sun" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7zM12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/></svg>
+    </button>
+    <button class="btn ghost quit" id="btn-quit" aria-label="Quit" data-laptop-only title="Publish offline and close the dashboard (PWR-4)"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5v8M7 6.6a7 7 0 1 0 10 0"/></svg><span>Quit</span></button>
+  </div>
+</header>
+
+<main class="layout">
+  <!-- left: control -->
+  <aside class="col">
+    <section class="panel">
+      <h2 class="ph">Control</h2>
+      <div class="pb">
+        <button id="btn-stop" class="stop" title="Send stop on robot/remote/cmd. Keys: Space or Esc.">
+          <span class="stop-label">STOP</span>
+        </button>
+        <div id="hint" class="hint" hidden></div>
+        <div class="seg" role="radiogroup" aria-label="Mode">
+          <button data-cmd="manual" data-mode-btn="manual" role="radio" aria-checked="false" title="Manual mode. Also leaves the stopped state (M).">Manual</button>
+          <button data-cmd="auto" data-mode-btn="auto" role="radio" aria-checked="false" title="The robot node's auto mode (OPT-1).">Auto</button>
+        </div>
+        <div class="row2">
+          <button class="btn" data-cmd="scan" title="Take a scan. The robot stops first (C).">Scan</button>
+          <button class="btn" data-cmd="start" id="btn-start" title="Auto mode only. The robot node scans, moves and turns by itself until stopped (OPT-1)." disabled>Start</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel" id="drive-card">
+      <h2 class="ph">Drive <span class="ph-meta">Hold to move</span></h2>
+      <div class="pb">
+        <div class="dpad" id="dpad">
+          <button data-dir="up left" aria-label="forward left"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"/></svg></button>
+          <button data-dir="up" aria-label="forward"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"/></svg></button>
+          <button data-dir="up right" aria-label="forward right"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"/></svg></button>
+          <button data-dir="left" aria-label="turn left"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"/></svg></button>
+          <div class="dpad-center"><span id="speed-center">200</span><small>mm/s</small></div>
+          <button data-dir="right" aria-label="turn right"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"/></svg></button>
+          <button data-dir="down left" aria-label="back left"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"/></svg></button>
+          <button data-dir="down" aria-label="back"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"/></svg></button>
+          <button data-dir="down right" aria-label="back right"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"/></svg></button>
+        </div>
+        <label class="slider">
+          <span>Speed</span>
+          <input type="range" id="speed" min="50" max="400" step="10" value="200">
+          <output id="speed-out">200 mm/s</output>
+        </label>
+        <div class="wheels">
+          <div class="wheel"><span>Left</span><div class="wbar"><i id="wl"></i></div><b id="wl-v">0</b></div>
+          <div class="wheel"><span>Right</span><div class="wbar"><i id="wr"></i></div><b id="wr-v">0</b></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel">
+      <h2 class="ph">Pose <span class="ph-meta" id="odom-age"></span></h2>
+      <div class="pb">
+        <div class="pose">
+          <div><span>X</span><b id="pose-x">—</b></div>
+          <div><span>Y</span><b id="pose-y">—</b></div>
+          <div><span>Heading</span><b id="pose-h">—</b></div>
+          <div><span>Drive</span><b id="pose-s">—</b></div>
+        </div>
+      </div>
+    </section>
+  </aside>
+
+  <!-- centre: map and lists -->
+  <section class="center">
+    <section class="panel mapcard">
+      <div class="ph map-head">
+        <h2>Map</h2>
+        <span class="ph-meta" id="cursor"></span>
+        <span class="spacer"></span>
+        <div class="layers" id="layers">
+          <button class="tool" id="layers-btn" type="button" aria-expanded="false" aria-controls="layers-menu" title="Choose what the map shows">
+            <span>Filters</span><span class="layers-count" id="layers-count"></span><svg class="ic chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9.5l6 6 6-6"/></svg>
+          </button>
+          <div class="layers-menu" id="layers-menu" role="group" aria-label="Map layers" hidden>
+            <label><input type="checkbox" data-layer="obstacles" autocomplete="off"><i class="sw sw-wall"></i>Walls and obstacles</label>
+            <label><input type="checkbox" data-layer="explored" autocomplete="off"><i class="sw sw-free"></i>Explored floor</label>
+            <label><input type="checkbox" data-layer="points" autocomplete="off"><i class="sw sw-point"></i>Raw points</label>
+            <label><input type="checkbox" data-layer="path" autocomplete="off"><i class="sw sw-path"></i>Odometry path</label>
+            <label><input type="checkbox" data-layer="poses" autocomplete="off"><i class="sw sw-pose"></i>Scan poses</label>
+            <label><input type="checkbox" data-layer="robot" autocomplete="off"><i class="sw sw-robot"></i>Robot outline</label>
+            <div class="layers-foot">
+              <span class="legend"><i class="sw sw-sel"></i>Selected scan</span>
+              <button class="linkbtn" id="layers-reset" type="button">Defaults</button>
+            </div>
+          </div>
+        </div>
+        <span class="sep" aria-hidden="true"></span>
+        <button class="tool" id="m-fit" title="Fit everything (double-click the map)"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg><span>Fit</span></button>
+        <button class="tool" id="m-follow" aria-pressed="false" title="Keep the robot in the centre"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 7a5 5 0 1 0 0 10 5 5 0 0 0 0-10zM12 2.5V6M12 18v3.5M2.5 12H6M18 12h3.5"/></svg><span>Follow</span></button>
+        <span class="tool-group">
+          <button class="tool icon" id="m-out" title="Zoom out" aria-label="Zoom out"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5.5 12h13"/></svg></button>
+          <button class="tool icon" id="m-in" title="Zoom in" aria-label="Zoom in"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5.5v13M5.5 12h13"/></svg></button>
+        </span>
+      </div>
+      <div class="map-body">
+        <canvas id="map"></canvas>
+        <div class="map-empty" id="map-empty">
+          <b>No scans</b>
+          <span>Press Scan, or load a recorded file.</span>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel tabs">
+      <div class="ph tabbar" role="tablist">
+        <button class="tab-btn active" data-tab="scans" role="tab" aria-selected="true">Scans <span class="count" id="scan-count">0</span></button>
+        <button class="tab-btn" data-tab="log" role="tab" aria-selected="false">Event log</button>
+      </div>
+      <div class="tab" id="tab-scans">
+        <table class="table">
+          <thead><tr>
+            <th>Seq</th><th>X <u>mm</u></th><th>Y <u>mm</u></th><th>Heading <u>°</u></th><th>Length <u>mm</u></th><th>Width <u>mm</u></th>
+            <th title="Angle turned, from the lidar (DSP-L)">Lidar turn <u>°</u></th>
+            <th title="Heading change since the previous scan, from ODOM">ODOM Δh <u>°</u></th>
+            <th title="Lidar turn minus ODOM heading change">Diff <u>°</u></th><th title="Correlation of the two scans (DSP-L)">Corr.</th><th>Valid</th>
+          </tr></thead>
+          <tbody id="scan-rows"></tbody>
+        </table>
+        <div class="table-empty" id="table-empty">Scans appear here as they arrive.</div>
+      </div>
+      <div class="tab" id="tab-log" hidden><ul class="log" id="log"></ul></div>
+    </section>
+  </section>
+
+  <!-- right: status -->
+  <aside class="col">
+    <section class="panel">
+      <h2 class="ph">Nodes <span class="ph-meta">Time in state</span></h2>
+      <div class="pb">
+        <ul class="nodes">
+          <li data-node="power"><span class="dot"></span><span class="name">Robot node</span><b>unknown</b><span class="age"></span></li>
+          <li data-node="drive"><span class="dot"></span><span class="name">Drive</span><b>unknown</b><span class="age"></span></li>
+          <li data-node="lidar"><span class="dot"></span><span class="name">Lidar</span><b>unknown</b><span class="age"></span></li>
+          <li data-node="remote"><span class="dot"></span><span class="name">This dashboard</span><b>unknown</b><span class="age"></span></li>
+        </ul>
+        <p class="note" id="nodes-note"></p>
+      </div>
+    </section>
+
+    <section class="panel">
+      <h2 class="ph">Battery <span class="ph-meta" id="tel-age"></span></h2>
+      <div class="pb">
+        <div class="big"><span id="pack-v">—</span><small>V pack</small><span class="chip-state" id="batt-state" data-state="unknown">—</span></div>
+        <div class="chart"><canvas id="pack-chart" aria-label="Pack voltage, last 60 seconds"></canvas></div>
+        <div class="kv"><span>5 V rail</span><b id="rail-v">—</b></div>
+      </div>
+    </section>
+
+
+    <section class="panel">
+      <h2 class="ph">Room <span class="ph-meta" id="room-seq"></span></h2>
+      <div class="pb">
+        <div class="room">
+          <div><span>Length</span><b id="room-l">—</b><small id="room-l-mm"></small></div>
+          <div><span>Width</span><b id="room-w">—</b><small id="room-w-mm"></small></div>
+        </div>
+        <div class="kv"><span>Lidar turn vs ODOM</span><b id="room-turn">—</b></div>
+        <div class="kv"><span>Correlation</span><b id="room-corr">—</b></div>
+        <div class="kv"><span>Valid readings</span><b id="room-valid">—</b></div>
+        <div class="kv"><span title="Lidar speed when the scan was taken (target 300 rpm)">Lidar speed</span><b id="room-rpm">—</b></div>
+      </div>
+    </section>
+  </aside>
+</main>
+
+<div class="notices" id="notices" aria-live="polite"></div>
+
+<dialog id="help-dialog">
+  <h3>Keyboard and mouse</h3>
+  <table class="keytable">
+    <tr><td><kbd>Space</kbd> <kbd>Esc</kbd></td><td>Stop</td></tr>
+    <tr><td><kbd>M</kbd></td><td>Manual mode. Also leaves the stopped state.</td></tr>
+    <tr><td><kbd>C</kbd></td><td>Take a scan</td></tr>
+    <tr><td>Arrow keys, <kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd></td><td>Drive while held. Release to stop.</td></tr>
+    <tr><td><kbd>?</kbd></td><td>Open or close this help</td></tr>
+    <tr><td>Map</td><td>Scroll to zoom, drag to pan, double-click to fit. Click a scan number to select it.</td></tr>
+  </table>
+  <p class="small">If the page loses focus while a key is held, the key is released. Esc also sends stop. While a dialog is open, only stop works.</p>
+  <div class="dialog-actions"><button class="btn" id="help-close">Close</button></div>
+</dialog>
+<dialog id="phone-dialog">
+  <h3>Drive from a phone</h3>
+  <p>Connect the phone to the same Wi-Fi or hotspot as this laptop, then open one of these links on it
+     (the first is usually the Wi-Fi). The key changes every run.</p>
+  <ul class="links" id="phone-links"></ul>
+  <p class="small">Nothing opens? Allow the port once in an Administrator PowerShell:<br>
+     <code id="phone-fw"></code></p>
+  <div class="dialog-actions"><button class="btn" id="phone-close">Close</button></div>
+</dialog>
+<dialog id="quit-dialog">
+  <h3>Close the dashboard?</h3>
+  <p>The dashboard publishes <code>robot/remote/status offline</code> and stops. The robot stops driving by itself within 300 ms.</p>
+  <div class="dialog-actions"><button class="btn" value="cancel" id="quit-no">Cancel</button><button class="btn danger" id="quit-yes">Quit</button></div>
+</dialog>
+
+<script src="map.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
