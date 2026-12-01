@@ -1,0 +1,160 @@
+menu "Group 1 Drive Node Configuration"
+
+    menu "Hardware Pins (group1_drive.pdf + GPIO 26/27 swap)"
+        config DRIVE_PWMA_GPIO
+            int "TB6612FNG PWMA GPIO (Left motor PWM)"
+            default 25
+
+        config DRIVE_AIN1_GPIO
+            int "TB6612FNG AIN1 GPIO (Left motor dir 1 - swapped to 27)"
+            default 27
+            help
+                Per Group 1 hardware update: GPIO 26 and 27 are swapped vs group1_drive.pdf.
+
+        config DRIVE_AIN2_GPIO
+            int "TB6612FNG AIN2 GPIO (Left motor dir 2 - swapped to 26)"
+            default 26
+            help
+                Per Group 1 hardware update: GPIO 26 and 27 are swapped vs group1_drive.pdf.
+
+        config DRIVE_PWMB_GPIO
+            int "TB6612FNG PWMB GPIO (Right motor PWM)"
+            default 32
+
+        config DRIVE_BIN1_GPIO
+            int "TB6612FNG BIN1 GPIO (Right motor dir 1)"
+            default 33
+
+        config DRIVE_BIN2_GPIO
+            int "TB6612FNG BIN2 GPIO (Right motor dir 2)"
+            default 14
+
+        config DRIVE_STBY_GPIO
+            int "TB6612FNG STBY GPIO (-1 if hardwired HIGH)"
+            default 4
+            help
+                Pololu #713 carrier has a 200 kohm pull-down keeping motors off at boot until
+                firmware drives STBY HIGH. Set to -1 if STBY is hardwired to 3.3 V.
+
+        config DRIVE_ENC_L_A_GPIO
+            int "Left encoder C1 (A) GPIO"
+            default 18
+
+        config DRIVE_ENC_L_B_GPIO
+            int "Left encoder C2 (B) GPIO"
+            default 19
+
+        config DRIVE_ENC_R_A_GPIO
+            int "Right encoder C1 (A) GPIO"
+            default 16
+
+        config DRIVE_ENC_R_B_GPIO
+            int "Right encoder C2 (B) GPIO"
+            default 17
+
+        config DRIVE_CAN_TX_GPIO
+            int "TWAI TX GPIO (to SN65HVD230 D)"
+            default 21
+
+        config DRIVE_CAN_RX_GPIO
+            int "TWAI RX GPIO (from SN65HVD230 R)"
+            default 22
+    endmenu
+
+    menu "Polarity and Motor Settings"
+        config DRIVE_INVERT_LEFT_MOTOR
+            bool "Invert left motor drive polarity"
+            default n
+
+        config DRIVE_INVERT_RIGHT_MOTOR
+            bool "Invert right motor drive polarity"
+            default n
+
+        config DRIVE_INVERT_LEFT_ENC
+            bool "Invert left encoder count sign"
+            default n
+
+        config DRIVE_INVERT_RIGHT_ENC
+            bool "Invert right encoder count sign"
+            default n
+
+        config DRIVE_PWM_FREQ_HZ
+            int "Motor PWM frequency (Hz)"
+            range 1000 40000
+            default 20000
+            help
+                20 kHz is inaudible and within TB6612FNG's 100 kHz max PWM rating.
+                Report this exact value to Group 3 for SYS-10 / OPT-8 ripple folding.
+    endmenu
+
+    menu "Chassis Geometry and Encoder Calibration"
+        config DRIVE_WHEEL_DIAMETER_MM_X10
+            int "Wheel diameter (mm x 10, e.g. 650 = 65.0 mm)"
+            range 200 3000
+            default 650
+
+        config DRIVE_TRACK_WIDTH_MM_X10
+            int "Wheel track width / center-to-center spacing (mm x 10, e.g. 1800 = 180.0 mm)"
+            range 500 5000
+            default 1800
+
+        config DRIVE_ENC_COUNTS_PER_WHEEL_REV
+            int "Quadrature (4x) encoder counts per full wheel revolution"
+            range 100 100000
+            default 1320
+            help
+                JGB37-520 example: 11 PPR Hall disk x 4 (4x quadrature) x 30 (gear ratio) = 1320.
+                Measure on the robot by spinning one wheel exactly 1 full turn and reading logs.
+    endmenu
+
+    menu "Velocity PID and Safety Limits"
+        config DRIVE_MAX_WHEEL_SPEED_MM_S
+            int "Maximum wheel speed (mm/s)"
+            range 50 2000
+            default 500
+
+        config DRIVE_MAX_ACCEL_MM_S2
+            int "Wheel acceleration slew limit (mm/s^2, 0 to disable)"
+            range 0 10000
+            default 1200
+            help
+                Limits abrupt motor startup current spikes and battery sag.
+
+        config DRIVE_PID_KP_X1000
+            int "Velocity Kp x 1000 (duty per mm/s, e.g. 2 = 0.0020)"
+            range 0 100000
+            default 2
+
+        config DRIVE_PID_KI_X1000
+            int "Velocity Ki x 1000 (duty per mm, e.g. 8 = 0.0080)"
+            range 0 100000
+            default 8
+
+        config DRIVE_PID_KD_X1000
+            int "Velocity Kd x 1000 (duty*s per mm/s)"
+            range 0 100000
+            default 0
+
+        config DRIVE_PID_KFF_X10000
+            int "Velocity feedforward Kff x 10000 (duty per mm/s, e.g. 18 = 0.0018)"
+            range 0 100000
+            default 18
+            help
+                Approximate open-loop duty / speed_mm_s (e.g. 0.9 duty at 500 mm/s -> 0.0018 -> 18).
+
+        config DRIVE_CMD_TIMEOUT_MS
+            int "DRIVE_CMD watchdog timeout (ms)"
+            range 150 5000
+            default 500
+            help
+                Group 3 sends DRIVE_CMD every 100 ms. If silent for this long, motors hold at 0.
+
+        config DRIVE_ENABLE_USB_CLI
+            bool "Enable standalone USB serial bench console (Core 0)"
+            default y
+            help
+                Allows typing speed/move/turn/hold/stop/zero/status in the USB serial monitor
+                for standalone testing without Group 3. Real CAN frames always take priority.
+    endmenu
+
+endmenu
