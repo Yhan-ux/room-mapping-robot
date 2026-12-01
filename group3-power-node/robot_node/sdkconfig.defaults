@@ -1,0 +1,12 @@
+# Group 3 Robot Node (ESP32, ESP-IDF v6.1) default build configuration.
+# NEVER put Wi-Fi SSID, password, or broker IP here (set them in `idf.py menuconfig` -> sdkconfig).
+
+# FreeRTOS 1 kHz tick for 1 ms / 10 ms / 100 ms periodic task timing (SYS-1, SYS-2)
+CONFIG_FREERTOS_HZ=1000
+
+# CPU clock & optimization level (stated in CAO-P report: 240 MHz, -O2)
+CONFIG_ESP_DEFAULT_CPU_FREQ_MHZ_240=y
+CONFIG_COMPILER_OPTIMIZATION_PERF=y
+
+# Keep task watchdog reasonable during Wi-Fi/MQTT reconnects
+CONFIG_ESP_TASK_WDT_TIMEOUT_S=10
