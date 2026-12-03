@@ -1,0 +1,4 @@
+(sym_lib_table
+  (version 7)
+  (lib (name "group2")(type "KiCad")(uri "${KIPRJMOD}/../kicad/group2.kicad_sym")(options "")(descr "Group 2 lidar node: NUCLEO-F446RE, LDS02RR, connectors (shared with the rev C project in ../kicad)"))
+)
