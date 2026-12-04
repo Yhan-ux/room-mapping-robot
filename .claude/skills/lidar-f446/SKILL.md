@@ -56,23 +56,36 @@ Detailed references in this skill:
 - CAN1 pins: PA11/PA12 (morpho CN10) or PB8/PB9 (Arduino D15/D14). Confirm in the CubeMX pinout, then
   put the pin names and numbers on the schematic (Section 10.1).
 - Power (UM1724 section 7.5): on the bench, USB (JP5 on U5V). On the robot, 5 V from the rail into **E5V (CN7
-  pin 6, 4.75-5.25 V, 500 mA)** with **JP5 on E5V**. Never feed the rail into the +5V pin, which is an output.
+  pin 6, 4.75-5.25 V, 500 mA)** with **JP5 on E5V (pins 2-3) and JP1 removed** (UM1724 7.5.2). Never feed the rail
+  into the +5V pin, which is an output.
   The course rule (spec Section 9) is to never power a board from the rail and USB at the same
   time. If you must attach USB while on E5V, follow UM1724's sequence (external power first, then USB).
 - DWT->CYCCNT counts core clock cycles (CAO-1).
 
 ## Interface board (LID-1)
 
-Use Maker's Pet's schematic (`LDS02RR-adapter-schematic-Makers-Pet.pdf`) as reference only. Design your own:
-- Lidar connector signals: MOT+ (to +5 V), MOT-, TX (3.3 V level), VCC (+5 V), GND x2. **The pin order
-  differs between lidar versions**, and the reference symbol shows two numberings. Identify the pins with a
-  multimeter, unpowered, before applying power (LID-1, Section 9): GND pins are continuous with each other,
-  and the motor shows a few ohms between MOT+ and MOT-. Then power VCC/GND only and find TX, which idles high.
-  Measure its level before connecting it to the F446. Never open the lidar: it holds a laser.
-- Motor switch: a logic-level N-MOSFET low-side on MOT- (the reference uses a 2302), driven by an
-  F446 timer PWM pin at several kHz. Add a Schottky flyback diode across the motor (1N5819 in the
-  reference), a gate pull-down (~10 kohm, so the motor is off during reset), a small gate resistor, and a
-  bulk capacitor on 5 V (the reference has 10 uF). The motor takes up to about 1 A at 5 V.
+Use Maker's Pet's schematic (`LDS02RR-adapter-schematic-Makers-Pet.pdf`) as reference only. Design your own.
+Group 2's design is in `group2-lidar/schematic/` (KiCad project in `kicad/`, rev C).
+- Lidar signals: MOT+ (to +5 V), MOT- (to the MOSFET), VCC (+5 V), GND, TX (3.3 V level). **Group 2's LDS02RR**
+  has five pads above its connector P1 on the bottom board, labelled on the silkscreen **`+ - V G T`** (MOT+, MOT-,
+  VCC, GND, TX). One wire is soldered to each pad and the five go to J2 pins 1-5 in that order. Other LDS02RR
+  versions bring the same signals out on a connector whose pin order differs (Maker's Pet's symbol shows two
+  numberings, with GND twice), so never copy a pin order: confirm it on the unit itself.
+- Confirm the pads with a multimeter, unpowered, before applying power (LID-1, Section 9): `+` to `-` reads a few
+  ohms (the motor); `-` to `G` reads **open** (if MOT- were tied to GND inside, a low-side switch could not turn the
+  motor off); `V` to `G` is not a short. Then put 5 V on `V` and `G` only: `T` idles high. Measure its level
+  (expect 3.3 V) before connecting it to PA10. Never open the lidar: it holds a laser.
+- Motor switch: a logic-level N-MOSFET low-side on MOT- (Si2302, as in the reference), driven by an
+  F446 timer PWM pin at several kHz (PB4 = TIM3_CH1, 10 kHz), through a small gate resistor (100 ohm). Add a
+  Schottky flyback diode across the motor (1N5819, cathode to +5 V) and a bulk capacitor on 5 V (the reference
+  has 10 uF; measure the ripple at `V` with the motor running and go to 100 uF if it is more than about 0.2 V).
+  The motor takes up to about 1 A at 5 V.
+- **Gate pull-down: 2.2 kohm, not 10 kohm.** During reset, and until CubeMX's init sets PB4 to TIM3_CH1, PB4 is
+  NJTRST with a 30-50 kohm internal pull-up (RM0390 7.3.1). Against 10 kohm that leaves the gate at 0.55-0.83 V,
+  inside the Si2302's VGS(th) range of 0.40-0.85 V, so the motor can creep while the F446 is held in reset, being
+  flashed, or halted by the debugger. 2.2 kohm keeps the gate below 0.25 V and loads PB4 with only ~1.4 mA when high.
+  Check: lidar powered, hold the reset button B2: the gate reads under 0.3 V and the motor does not move.
+  (On a PWM pin without a JTAG pull-up, ~10 kohm would be enough.)
 - Connectors (SYS-6): a labeled power connector and a labeled CAN connector (CANH, CANL, GND).
   SN65HVD230 at 3.3 V. Remove its 120 ohm resistor unless this node is at an end of the bus (SYS-7).
 - Give group 1 the mast and board size, mass and holes. Give group 3 the lidar and F446 currents (SYS-10).

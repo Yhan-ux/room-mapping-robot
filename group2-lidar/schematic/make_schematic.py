@@ -18,19 +18,20 @@ import textwrap
 from pathlib import Path
 
 CONFIG = {
-    "rev": "A",
-    "date": "2026-11-23",
+    "rev": "C",
+    "date": "2026-11-27",
     "status": "DRAFT, as designed",
-    # Lidar connector J2 in physical pin order: (pin number, signal). Signals: MOT+, MOT-, TX, VCC, GND.
-    # This is the order in Maker's Pet's reference for one lidar version. Identify YOUR lidar's pins with a
-    # multimeter before power-up (LID-1), write them here, then set lidar_pins_verified to True.
-    "lidar_pins": [(1, "MOT+"), (2, "GND"), (3, "MOT-"), (4, "TX"), (5, "VCC"), (6, "GND")],
+    # Our LDS02RR's bottom board has five pads above its connector P1, labelled on the silkscreen + - V G T.
+    # We solder one wire to each pad and bring the five wires to J2 on the interface board, in this order:
+    # (J2 pin, silkscreen pad, signal). Signals: MOT+, MOT-, VCC, GND, TX.
+    # Confirm the pads with a multimeter before power-up (LID-1), then set lidar_pins_verified to True.
+    "lidar_pins": [(1, "+", "MOT+"), (2, "-", "MOT-"), (3, "V", "VCC"), (4, "G", "GND"), (5, "T", "TX")],
     "lidar_pins_verified": False,
     "tx_level": None,              # the measured lidar TX high level, e.g. "3.31 V"
     "q1": "SI2302 (2302)",         # N-MOSFET, logic level
     "d1": "1N5819",                # Schottky flyback diode
     "r1": "100 Ω",                 # gate resistor
-    "r2": "10 kΩ",                 # gate pull-down
+    "r2": "2.2 kΩ",                # gate pull-down: beats PB4's 30-50 kohm JTAG pull-up in reset (gate < 0.25 V)
     "c1": "10 µF",                 # bulk capacitor on +5V
     "rt_fitted": True,             # the 120 ohm terminator on the SN65HVD230 module (U1)
     "rs_low": None,                # True once you have checked that U1's Rs pin (8) is tied low (high-speed mode)
@@ -167,47 +168,66 @@ def build_svg(cfg):
                       "The lidar's motor and electronics draw up to about 1 A at 5 V."], 10.5)
 
     # ---------------- 2 LIDAR + J2 ----------------
-    s.zone(32, 266, 438, 424, "2 · LIDAR AND ITS CONNECTOR")
+    s.zone(32, 266, 438, 424, "2 · LIDAR AND ITS WIRES")
     pins = cfg["lidar_pins"]
-    top = 330
-    ys = [top + 40 * i for i in range(len(pins))]
-    box_bottom = ys[-1] + 70
-    s.rect(50, 300, 110, box_bottom - 300, dash="7 4")
-    for (num, sig), y in zip(pins, ys):
-        s.text(154, y + 4, disp(sig), 12, "end", C["ink"])
-    s.lines(58, box_bottom - 38, ["LDS02RR lidar"], 11.5, C["ink"], weight=700)
-    s.lines(58, box_bottom - 23, ["off-board, keep closed", "(it holds a laser)"], 9.5, lh=12)
-    s.text(182, 318, "cable", 9.5, "middle", C["grey"], mono=False)
-    s.text(205, 304, [("J2", C["ink"]), ("  lidar", C["grey"])], 13, weight=700)
-    s.rect(205, 310, 33, ys[-1] - 310 + 20)
-    for (num, sig), y in zip(pins, ys):
-        s.wire((160, y), (205, y))
-        s.text(221.5, y + 4, str(num), 11, "middle", C["sym"])
-        s.stub((238, y), (256, y))
+    ys = [352 + 40 * i for i in range(len(pins))]
+    row = {sig: y for (_, _, sig), y in zip(pins, ys)}
+    box_r = 180                                                          # lidar box right edge = the pads
+    s.rect(46, 296, box_r - 46, ys[-1] + 28 - 296, dash="7 4")
+    s.text(56, 314, "LDS02RR lidar", 11.5, "start", C["ink"], weight=700)
+    s.text(56, 328, "bottom board, P1 pads", 9.5, "start", C["grey"], mono=False)
+    # inside the lidar (not ours, drawn for clarity): the motor between + and -, the electronics on V, G, T
+    if "MOT+" in row and "MOT-" in row:
+        y0, y1 = sorted((row["MOT+"], row["MOT-"]))
+        cy = (y0 + y1) / 2
+        s.add(f'<circle cx="80" cy="{cy}" r="12" fill="none" stroke="{C["sym"]}" stroke-width="2"/>')
+        s.text(80, cy + 4.5, "M", 12, "middle", C["sym"], weight=700)
+        s.text(98, cy + 4, "motor", 9.5, "start", C["grey"], mono=False)
+        s.poly([(80, cy - 12), (80, row["MOT+"]), (box_r - 6, row["MOT+"])], C["sym"], 1.6)
+        s.poly([(80, cy + 12), (80, row["MOT-"]), (box_r - 6, row["MOT-"])], C["sym"], 1.6)
+    elec = [row[k] for k in ("VCC", "GND", "TX") if k in row]
+    if elec:
+        ey0, ey1 = min(elec) - 14, max(elec) + 10
+        s.rect(56, ey0, 62, ey1 - ey0, sw=1.6)
+        s.lines(62, (ey0 + ey1) / 2 - 2, ["lidar", "electronics"], 9.5, lh=12)
+        for y in elec:
+            s.poly([(118, y), (box_r - 6, y)], C["sym"], 1.6)
+    for (_, pad, sig), y in zip(pins, ys):                                # solder pads with their silkscreen
+        s.add(f'<circle cx="{box_r}" cy="{y}" r="5.5" fill="{C["paper"]}" stroke="{C["sym"]}" stroke-width="2"/>')
+        s.text(box_r - 9, y - 6, disp(pad), 13, "end", C["ink"], weight=700)
+    s.text(212, 296, "5 wires,", 9.5, "middle", C["grey"], mono=False)
+    s.text(212, 308, "soldered", 9.5, "middle", C["grey"], mono=False)
+    s.text(212, 320, "to the pads", 9.5, "middle", C["grey"], mono=False)
+    s.text(240, 334, [("J2", C["ink"]), ("  lidar wires", C["grey"])], 13, weight=700)
+    s.rect(240, 340, 33, ys[-1] - 340 + 22)
+    for (num, pad, sig), y in zip(pins, ys):
+        s.wire((box_r + 5.5, y), (240, y))
+        s.text(212, y - 6, disp(sig), 9.5, "middle", C["grey"])
+        s.text(256.5, y + 4, str(num), 11, "middle", C["sym"])
+        s.stub((273, y), (291, y))
         if sig == "GND":
-            s.wire((256, y), (285, y))
-            s.gnd(285, y)
+            s.wire((291, y), (318, y))
+            s.gnd(318, y)
         else:
             net = {"MOT+": "+5V", "VCC": "+5V", "MOT-": "MOT" + dash5, "TX": "LIDAR_TX"}[sig]
-            s.wire((256, y), (340, y))
-            s.label(340, y, net, "right")
+            s.wire((291, y), (372, y))
+            s.label(372, y, net, "right")
             if sig == "TX":
                 if cfg["tx_level"]:
-                    s.text(262, y - 7, f"{cfg['tx_level']} measured", 9.5, "start", C["ok"], mono=False)
+                    s.text(296, y - 7, f"{cfg['tx_level']} measured", 9.5, "start", C["ok"], mono=False)
                 else:
-                    s.text(262, y - 7, "3.3 V? measure", 9.5, "start", C["warn_ink"], mono=False, weight=700)
-    tag_y = ys[-1] + 44
+                    s.text(296, y - 7, "3.3 V? measure", 9.5, "start", C["warn_ink"], mono=False, weight=700)
+    s.text(56, ys[-1] + 44, "Keep the lidar closed: it holds a laser.", 9.5, "start", C["grey"], mono=False)
     if not cfg["lidar_pins_verified"]:
-        s.tag(196, tag_y, "VERIFY PIN NUMBERS")
-        notes = ["Order shown: Maker's Pet's reference (one lidar version).",
-                 "Versions differ. Unpowered, find the GND pins (continuity) and",
-                 "the motor (a few Ω between MOT+ and MOT−). Then, with VCC on,",
-                 "TX is the pin that idles high. Measure its level before wiring."]
+        s.tag(48, 590, "CONFIRM PADS WITH A METER")
+        notes = ["Pad names are the lidar's silkscreen. Unpowered: + to − reads a few Ω",
+                 "(motor); − to G reads open (else Q1 can't switch the motor); V to G",
+                 "is no short. Then 5 V on V and G only: T idles high. Measure it."]
     else:
-        notes = ["Pin numbers identified with a multimeter on our lidar (LID-1):",
-                 "GND by continuity, the motor by its resistance, TX idling high.",
-                 "TX goes straight to PA10 (3.3 V level, no level shifter)."]
-    s.lines(48, 622, notes, 10.5)
+        notes = ["Pads checked with a multimeter on our lidar (LID-1): + to − is the",
+                 "motor, − to G open, V to G no short, T idles high when powered.",
+                 "T goes straight to PA10 (3.3 V level, no level shifter)."]
+    s.lines(48, 618, notes, 10.5, lh=13.5)
 
     # ---------------- 3 MOTOR SWITCH ----------------
     s.zone(482, 32, 398, 410, "3 · LIDAR MOTOR SWITCH (LOW SIDE)")
@@ -247,9 +267,9 @@ def build_svg(cfg):
     s.gnd(670, 370)
     s.text(658, 334, "R2", 12, "end", weight=700)
     s.text(658, 348, cfg["r2"], 11, "end", C["grey"])
-    s.lines(496, 410, ["PWM at 10 kHz from PB4 (TIM3_CH1) through J3 pin 4. D1 catches the",
-                       "motor's voltage spike at switch-off. R2 holds the gate low, so the",
-                       "motor stays off during reset and while flashing."], 10.5, lh=13.5)
+    s.lines(496, 404, ["10 kHz PWM from PB4 (TIM3_CH1) via J3 pin 4. D1 clamps the",
+                       "switch-off spike. In reset PB4 is NJTRST with a 30-50 kΩ pull-up:",
+                       "R2 keeps the gate below 0.25 V, so the motor stays off."], 10.5, lh=13)
 
     # ---------------- 4 CAN TRANSCEIVER ----------------
     s.zone(482, 454, 398, 236, "4 · CAN TRANSCEIVER")
@@ -334,7 +354,8 @@ def build_svg(cfg):
         s.text(1158, y + 17, b, 9.5, "start", C["grey"])
     s.add(f'<line x1="1150" y1="402" x2="1356" y2="402" stroke="{C["sym"]}" stroke-width="1"/>')
     s.lines(1160, 424, ["Jumpers and on-board parts"], 11, C["ink"], weight=700)
-    s.lines(1160, 442, ["JP5 = U5V on the bench (USB)", "JP5 = E5V on the robot (no USB)", "",
+    s.lines(1160, 442, ["JP5 = U5V on the bench (USB)", "JP5 = E5V on the robot (no USB)",
+                        "JP1 removed when on E5V", "",
                         "USB = ST-LINK: programming and", "the VCP, USART2 on PA2 / PA3", "",
                         "On board: LD2 = PA5, B1 = PC13", "",
                         "CN6 pin 5 (+5V) is an output:", "never feed the rail into it.", "",
@@ -351,7 +372,7 @@ def build_svg(cfg):
         "Every ground symbol is the same GND. J3 pin 1 joins it to the Nucleo.",
         "Bench: Nucleo on USB (JP5 = U5V), W1 open, lidar 5 V into J1 from the bench supply, "
         "can_stub on J4. Both transceivers keep their 120 Ω.",
-        "Robot: no USB, JP5 = E5V, W1 closed, the 5 V rail into J1.",
+        "Robot: no USB, JP5 = E5V, JP1 removed (UM1724 7.5.2), W1 closed, the 5 V rail into J1.",
         "Before you submit, replace every VERIFY tag and '?' with what you built and measured, "
         "then regenerate (python make_schematic.py --pdf).",
     ]
@@ -367,7 +388,7 @@ def build_svg(cfg):
     s.zone(532, 702, 426, 256, "PARTS")
     parts = [
         ("J1", "2-pin connector", "power in, labelled +5V / GND"),
-        ("J2", "6-pin connector", "to the lidar cable"),
+        ("J2", "5-pin header", "wires from the lidar pads + − V G T"),
         ("J3", "7-pin header", "jumper cables to the Nucleo"),
         ("J4", "3-pin connector", "CAN, labelled CANH / CANL / GND"),
         ("Q1", cfg["q1"], "N-MOSFET, logic level"),
@@ -378,7 +399,7 @@ def build_svg(cfg):
         ("W1", "2-pin jumper", "E5V link, robot only"),
         ("U1", "SN65HVD230 module", "CAN transceiver, 3.3 V"),
         ("", "Nucleo-F446RE", "MB1136, rev C-02 or later"),
-        ("", "LDS02RR lidar", "off-board, via J2"),
+        ("", "LDS02RR lidar", "off-board, 5 wires to J2"),
     ]
     s.text(546, 742, "REF", 9.5, "start", C["grey"], mono=False, weight=700, spacing="0.06em")
     s.text(588, 742, "PART", 9.5, "start", C["grey"], mono=False, weight=700, spacing="0.06em")
@@ -412,14 +433,14 @@ def build_svg(cfg):
     s.text(1082, 917, cfg["date"], 11.5, "start", C["ink"])
     s.text(1232, 917, "Sheet 1 / 1", 11.5, "start", C["ink"])
     done = cfg["lidar_pins_verified"] and cfg["tx_level"]
-    st = cfg["status"] + ("" if done else ": confirm J2 pins, TX level and parts as built")
+    st = cfg["status"] + ("" if done else ": confirm the lidar pads, TX level and parts as built")
     for j, row in enumerate(textwrap.wrap("Status: " + st, 62)):
         s.text(982, 942 + 13 * j, row, 10.5, "start", C["ok"] if done else C["warn_ink"], mono=False, weight=600)
 
     head = (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {H}" width="{W}" height="{H}" '
             f'role="img" aria-labelledby="sch-t sch-d">'
             f'<title id="sch-t">Lidar interface board and Nucleo-F446RE wiring, Rev {cfg["rev"]}</title>'
-            f'<desc id="sch-d">Schematic: J1 power in with C1; the LDS02RR lidar on J2; the low-side motor '
+            f'<desc id="sch-d">Schematic: J1 power in with C1; the LDS02RR lidar pads + − V G T wired to J2; the low-side motor '
             f'switch Q1 with D1, R1, R2; the SN65HVD230 CAN module U1 and J4; and J3 wired to the '
             f'Nucleo-F446RE pins PA10, PB4, PB8, PB9, +3V3, GND and E5V.</desc>')
     return head + "".join(s.el) + "</svg>"
@@ -477,12 +498,12 @@ footer { border-top: 1px solid var(--line); padding-top: 16px; font-size: 13px; 
 def build_page(cfg, svg):
     done = cfg["lidar_pins_verified"] and cfg["tx_level"]
     status = ('<span class="status ok">As built, verified</span>' if done else
-              '<span class="status">Draft: lidar pin numbers and TX level still to confirm</span>')
+              '<span class="status">Draft: lidar pads and TX level still to confirm</span>')
     todo = [
-        ("t-pins", "<strong>Identify the lidar pins</strong>, unpowered, with a multimeter: the GND pins show continuity "
-                   "with each other, the motor shows a few ohms between MOT+ and MOT−. Then power VCC and GND only: TX is "
-                   "the pin that idles high. Write the order into <code>lidar_pins</code> and set "
-                   "<code>lidar_pins_verified</code>."),
+        ("t-pins", "<strong>Confirm the lidar's pads with a multimeter</strong>, unpowered: + to − reads a few ohms "
+                   "(the motor), − to G reads open (if it is joined to G inside the lidar, the low-side switch cannot work), "
+                   "and V to G is not a short. Then put 5 V on V and G only: T is the pad that idles high. If anything "
+                   "differs, fix <code>lidar_pins</code>; then set <code>lidar_pins_verified</code>."),
         ("t-tx", "<strong>Measure the TX high level</strong> (expect 3.3 V) before connecting it to PA10, and enter it as "
                  "<code>tx_level</code>."),
         ("t-parts", "<strong>Check every part on your board</strong> against the parts list (Q1, D1, R1, R2, C1) and "
@@ -490,7 +511,10 @@ def build_page(cfg, svg):
         ("t-rt", "<strong>Look at the CAN module.</strong> Its 120 Ω terminator: keep it for the bench; on the robot, ask "
                  "group 3 where the F446 sits on the bus and remove it if it is a middle node (<code>rt_fitted</code>). "
                  "Its Rs pin (8) must be tied low for full speed: check with a multimeter and set <code>rs_low</code>."),
-        ("t-nucleo", "<strong>Read the Nucleo sticker</strong>: MB1136 C-02 or later, which the 8 MHz clock relies on."),
+        ("t-nucleo", "<strong>Read the Nucleo sticker</strong>: MB1136 C-02 or later, which the 8 MHz clock relies on. "
+                     "For the robot (E5V), check that JP1 is removed."),
+        ("t-r2", "<strong>Check the motor stays off in reset</strong>: lidar powered, hold the Nucleo's reset "
+                 "button: the Q1 gate reads under 0.3 V and the motor does not move (R2 = 2.2 kΩ)."),
         ("t-pdf", "<strong>Regenerate and submit</strong>: <code>python make_schematic.py --pdf</code>, then hand in "
                   "<code>lidar-schematic.pdf</code>. The grader checks that it matches the hardware."),
     ]
@@ -498,17 +522,20 @@ def build_page(cfg, svg):
     how = [
         ("1 · Power in (J1, C1)", "5 V enters through a labelled connector. C1 is a reservoir next to the lidar, "
                                   "so the motor's current pulses don't pull the 5 V line down."),
-        ("2 · Lidar (J2)", "Six wires: the motor's two (MOT+, MOT−), 5 V supply and ground for the electronics, and TX, "
-                           "the 3.3 V serial output at 115200 baud that goes to PA10 (USART1_RX)."),
+        ("2 · Lidar (J2)", "Five wires soldered to the pads on the lidar's bottom board, named on its silkscreen: "
+                           "+ and − are the motor (+ to 5 V, − to Q1), V and G are 5 V and ground for the electronics, and "
+                           "T is the 3.3 V serial output at 115200 baud that goes to PA10 (USART1_RX)."),
         ("3 · Motor switch (Q1, D1, R1, R2)", "Q1 connects MOT− to ground when PB4 is high, so the PWM duty sets the "
                                               "motor speed. D1 gives the motor's current a path when Q1 switches off, "
                                               "which stops the voltage spike that would damage Q1. R1 limits the "
-                                              "current into the gate; R2 holds the gate low while the F446 is in reset."),
+                                              "current into the gate. In reset PB4 is still the JTAG reset pin "
+                                              "(NJTRST) with an internal 30-50 kΩ pull-up; R2 = 2.2 kΩ holds the "
+                                              "gate below 0.25 V against it, under Q1's 0.4 V minimum threshold."),
         ("4 · CAN (U1, J4)", "The SN65HVD230 module turns the F446's CAN1 TX/RX logic signals into the CANH/CANL "
                              "pair of the shared bus. It runs on the Nucleo's 3.3 V."),
         ("5 · Nucleo (J3, W1)", "Seven jumper cables carry the signals and ground to the Nucleo's Arduino and morpho "
-                                "headers. W1 feeds the 5 V rail into E5V on the robot only, so the board is never "
-                                "powered by the rail and USB at the same time."),
+                                "headers. W1 feeds the 5 V rail into E5V on the robot only (JP5 on E5V, JP1 "
+                                "removed), so the board is never powered by the rail and USB at the same time."),
     ]
     how_html = "".join(f"<dt>{esc(a)}</dt><dd>{esc(b)}</dd>" for a, b in how)
     return f"""<title>Lidar Interface Schematic</title>

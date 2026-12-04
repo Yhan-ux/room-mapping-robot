@@ -31,14 +31,18 @@ Tools that produce the numbers: `lidar-f446/scripts/scan_viewer.py` (live and re
 
 "Every board, part, and connector, with pin names and numbers, as built. A photograph or breadboard view is not a schematic."
 - [ ] Nucleo-F446RE: every pin used, with its STM32 name and its header position (e.g. PA10 = CN9 D2 / USART1_RX;
-      CAN1 TX/RX pins; the motor PWM pin with its timer channel; E5V CN7-6; GND). JP5 position noted.
-- [ ] Lidar connector: the identified pinout for **your** lidar version (MOT+, MOT-, TX, VCC, GND), and how it was identified.
-- [ ] Motor switch: the MOSFET part number, flyback diode, gate resistor, gate pull-down, bulk capacitor (values).
+      CAN1 TX/RX pins; the motor PWM pin with its timer channel; E5V CN7-6; GND). JP5 position noted, and JP1 removed on E5V.
+- [ ] Lidar wiring: our LDS02RR's pads `+ - V G T` (MOT+, MOT-, VCC, GND, TX) to J2 pins 1-5, and how they were
+      confirmed (the multimeter readings: `+` to `-` ohms, `-` to `G` open, `V` to `G` no short, `T` idling high).
+- [ ] Motor switch: the MOSFET part number, flyback diode, gate resistor, gate pull-down (2.2 kohm, and why: PB4's
+      JTAG pull-up in reset), bulk capacitor (values).
 - [ ] TX level: 3.3 V measured, direct to the RX pin (or the level shifting used).
 - [ ] SN65HVD230 module: 3.3 V, D/R to CAN TX/RX, Rs pin, **120 ohm fitted or removed** (SYS-7).
 - [ ] Labeled power connector (5 V, GND) and CAN connector (CANH, CANL, GND) (SYS-6).
 - [ ] Matches the hardware on the day: the grader checks "schematic and code match what was built".
-KiCad is the natural tool. Maker's Pet's schematic is a reference only. LID-1 requires your own board.
+KiCad is the natural tool: ours is `group2-lidar/schematic/kicad/group2_lidar.kicad_pro` (rev C, with the HTML sheet
+drawn from `make_schematic.py`; keep the two in step or submit only the KiCad PDF). Maker's Pet's schematic is a
+reference only. LID-1 requires your own board.
 
 ## 3. Slides
 
@@ -66,7 +70,8 @@ KiCad is the natural tool. Maker's Pet's schematic is a reference only. LID-1 re
 ## 5. Oral questions (one per course, per student)
 
 - **ES:** Why DMA? What happens on a UART overrun? Why is the lidar's motor controlled by us, and what does the PID do
-  before packets arrive? Why 120 ohm only at the bus ends, and what do you measure? How does the F446 avoid starving
+  before packets arrive? Why is the gate pull-down 2.2 kohm and not 10 kohm (PB4 is NJTRST with a pull-up in reset)?
+  What does D1 do when Q1 turns off? Why 120 ohm only at the bus ends, and what do you measure? How does the F446 avoid starving
   LIDAR_STATUS during the 122-frame burst (ID priority, mailboxes)? How is the scan direction fixed (LID-5)?
 - **DSP:** Define r(t). Why remove the means, and why normalize? Why `j + t`? Why is there a second peak, and why search only
   +/-30 deg around ODOM? How are zeros handled? Why does translation hurt? How could you get better than 1 deg?

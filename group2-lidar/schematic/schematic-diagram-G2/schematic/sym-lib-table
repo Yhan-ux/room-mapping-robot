@@ -1,0 +1,4 @@
+(sym_lib_table
+	(version 7)
+	(lib (name "group2") (type "KiCad") (uri "D:/room-mapping-robot/group2-lidar/schematic/kicad/group2.kicad_sym") (options "") (descr ""))
+)
