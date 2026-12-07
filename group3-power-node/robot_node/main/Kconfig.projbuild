@@ -1,0 +1,103 @@
+menu "Group 3 Robot Node Configuration"
+
+    menu "Network and MQTT (stored only in ignored sdkconfig)"
+        config ROBOT_WIFI_SSID
+            string "Wi-Fi SSID"
+            default "robot-hotspot"
+            help
+                Wi-Fi network SSID shared with the dashboard laptop. Set in menuconfig; never commit sdkconfig.
+
+        config ROBOT_WIFI_PASS
+            string "Wi-Fi Password"
+            default "changeme"
+            help
+                Wi-Fi password. Stored only in local git-ignored sdkconfig.
+
+        config ROBOT_BROKER_URI
+            string "MQTT Broker URI"
+            default "mqtt://192.168.1.20:1883"
+            help
+                Mosquitto broker URI on the dashboard laptop (e.g. mqtt://192.168.43.10:1883).
+
+        config ROBOT_MQTT_KEEPALIVE_S
+            int "MQTT keepalive (seconds)"
+            range 5 60
+            default 10
+            help
+                Contract Section 4.2 specifies 10 s keepalive (~15 s LWT timeout).
+
+        config ROBOT_BROKER_LOST_STOP_REASON
+            int "CAN STOP reason byte on broker disconnect"
+            range 1 255
+            default 2
+            help
+                Contract is silent on broker-loss reason; default 2 (remote). Agree with Groups 1 & 2.
+    endmenu
+
+    menu "Hardware Pins (ESP32 DevKitC)"
+        config ROBOT_CAN_TX_GPIO
+            int "TWAI TX GPIO (to SN65HVD230 D)"
+            default 21
+
+        config ROBOT_CAN_RX_GPIO
+            int "TWAI RX GPIO (from SN65HVD230 R)"
+            default 22
+
+        config ROBOT_STOP_BTN_GPIO
+            int "Stop button GPIO (active low, internal pull-up)"
+            default 27
+
+        config ROBOT_STATUS_LED_GPIO
+            int "Status LED GPIO (-1 to disable)"
+            default -1
+    endmenu
+
+    menu "Power ADC Calibration (PWR-7, DSP-P)"
+        config ROBOT_PACK_DIV_RATIO_X10000
+            int "Pack voltage divider ratio V_adc/V_pack x 10000"
+            range 500 5000
+            default 1667
+            help
+                Nominal 100k / (10k+10k) divider -> 20/(100+20) = 0.1667 -> 1667.
+                Replace with multimeter-measured V_adc / V_pack * 10000 (PWR-7).
+
+        config ROBOT_RAIL_DIV_RATIO_X10000
+            int "5 V rail divider ratio V_adc/V_rail x 10000"
+            range 1000 10000
+            default 4545
+            help
+                Nominal (10k+2k) / 10k divider -> 10/(12+10) = 0.4545 -> 4545.
+                Replace with multimeter-measured V_adc / V_rail * 10000 (PWR-7).
+
+        config ROBOT_DSP_CSV_LOG
+            bool "Log 100 Hz ADC pack samples as CSV (seq,x,y) on UART for DSP-P-1"
+            default n
+            help
+                Enable during bench DSP-P recording to capture seq,x,y for compare_board.py.
+    endmenu
+
+    menu "CAO-P Stop Path Experiment"
+        config ROBOT_STOP_PATH_ISR_TX
+            bool "Design A: transmit STOP directly inside GPIO ISR (otherwise Design B: prio-24 task on Core 1)"
+            default n
+            help
+                Toggle between Design A (ISR direct twai_node_transmit) and Design B (ISR -> task wake -> transmit)
+                for CAO-P-2 Amdahl comparison.
+
+        config ROBOT_STOP_PATH_IRAM
+            bool "OPT-11: place stop-path helper functions in IRAM"
+            default n
+            help
+                Compare cold flash cache vs IRAM latency for first press after reset.
+
+        config ROBOT_CAN_SELF_TEST
+            bool "Bench-only: TWAI self-test (no-ACK) mode for single-ESP32 testing"
+            default n
+            help
+                Enable TWAI no-ACK self-test mode so a single ESP32 with a jumper wire from
+                CAN_TX (GPIO21) to CAN_RX (GPIO22) can complete CAN transmissions and trigger
+                on_tx_done without a transceiver or second CAN node. MUST be disabled (n) on
+                the real multi-node CAN bus.
+    endmenu
+
+endmenu

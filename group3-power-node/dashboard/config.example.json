@@ -1,0 +1,18 @@
+{
+  "host": "192.168.1.20",
+  "port": 1883,
+  "http_port": 8080,
+  "max_speed_mm_s": 400,
+  "default_speed_mm_s": 200,
+  "turn_ratio": 0.5,
+  "pack_full_mv": 12600,
+  "pack_low_mv": 10500,
+  "pack_critical_mv": 9900,
+  "pack_empty_mv": 9000,
+  "rail_min_mv": 4750,
+  "rail_max_mv": 5250,
+  "robot_front_mm": 300,
+  "robot_back_mm": 200,
+  "robot_half_width_mm": 200,
+  "lidar_radius_mm": 50
+}

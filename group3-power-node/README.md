@@ -130,7 +130,7 @@ Numbers you need (fill in as they arrive, with the source):
 | Number | From | Value | Source |
 |---|---|---|---|
 | Motor voltage and stall current per motor | group 1 | | |
-| Motor PWM frequency | group 1 | | |
+| Motor PWM frequency | group 1 | 20 kHz (10-bit LEDC) | `group1-drive/drive_node` (2026-12-01) |
 | Drive board current | group 1 | | |
 | Lidar current while spinning; Nucleo current | group 2 | | |
 | Robot node current (Wi-Fi on), measured | you | | |
