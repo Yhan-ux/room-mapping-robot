@@ -1,0 +1,28 @@
+CONNECTED host=192.168.137.1:1883 rc=Success wall=2026-12-02T10:28:35.910
+t=  0.003s  wall=10:28:35.914  [R]  robot/power/status  online
+t=  0.005s  wall=10:28:35.915  [R]  robot/mode  manual
+t=  0.007s  wall=10:28:35.917  [R]  robot/drive/status  offline
+t=  0.009s  wall=10:28:35.919  [R]  robot/lidar/status  offline
+t=  0.011s  wall=10:28:35.921  [R]  robot/remote/status  online
+t=  0.254s  wall=10:28:36.165  [-]  robot/power/telemetry  {"pack_mv":19052,"rail5_mv":677,"state":"ok"}
+t=  1.256s  wall=10:28:37.166  [-]  robot/power/telemetry  {"pack_mv":19052,"rail5_mv":674,"state":"ok"}
+t=  2.257s  wall=10:28:38.167  [-]  robot/power/telemetry  {"pack_mv":19052,"rail5_mv":676,"state":"ok"}
+t=  3.258s  wall=10:28:39.168  [-]  robot/power/telemetry  {"pack_mv":19052,"rail5_mv":676,"state":"ok"}
+t=  4.258s  wall=10:28:40.169  [-]  robot/power/telemetry  {"pack_mv":19052,"rail5_mv":676,"state":"ok"}
+t=  5.254s  wall=10:28:41.164  [-]  robot/power/telemetry  {"pack_mv":19052,"rail5_mv":677,"state":"ok"}
+t=  6.255s  wall=10:28:42.165  [-]  robot/power/telemetry  {"pack_mv":19052,"rail5_mv":677,"state":"ok"}
+t=  7.255s  wall=10:28:43.165  [-]  robot/power/telemetry  {"pack_mv":19052,"rail5_mv":676,"state":"ok"}
+t=  8.259s  wall=10:28:44.170  [-]  robot/power/telemetry  {"pack_mv":19052,"rail5_mv":676,"state":"ok"}
+t=  9.255s  wall=10:28:45.165  [-]  robot/power/telemetry  {"pack_mv":19052,"rail5_mv":677,"state":"ok"}
+t= 10.255s  wall=10:28:46.165  [-]  robot/power/telemetry  {"pack_mv":19052,"rail5_mv":677,"state":"ok"}
+t= 11.255s  wall=10:28:47.165  [-]  robot/power/telemetry  {"pack_mv":19052,"rail5_mv":676,"state":"ok"}
+t= 12.255s  wall=10:28:48.166  [-]  robot/power/telemetry  {"pack_mv":19052,"rail5_mv":677,"state":"ok"}
+t= 13.255s  wall=10:28:49.165  [-]  robot/power/telemetry  {"pack_mv":19052,"rail5_mv":677,"state":"ok"}
+t= 14.256s  wall=10:28:50.167  [-]  robot/power/telemetry  {"pack_mv":19052,"rail5_mv":677,"state":"ok"}
+t= 15.256s  wall=10:28:51.166  [-]  robot/power/telemetry  {"pack_mv":19052,"rail5_mv":677,"state":"ok"}
+t= 16.253s  wall=10:28:52.164  [-]  robot/power/telemetry  {"pack_mv":19052,"rail5_mv":677,"state":"ok"}
+t= 17.254s  wall=10:28:53.165  [-]  robot/power/telemetry  {"pack_mv":19052,"rail5_mv":676,"state":"ok"}
+t= 18.254s  wall=10:28:54.165  [-]  robot/power/telemetry  {"pack_mv":19052,"rail5_mv":677,"state":"ok"}
+t= 34.065s  wall=10:29:09.975  [-]  robot/power/status  offline
+LWT_TRIGGERED delta_since_last_telemetry=15.811s
+DONE wall=10:29:12.001 lwt_captured=True

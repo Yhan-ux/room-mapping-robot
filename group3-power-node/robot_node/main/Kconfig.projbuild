@@ -49,7 +49,7 @@ menu "Group 3 Robot Node Configuration"
 
         config ROBOT_STATUS_LED_GPIO
             int "Status LED GPIO (-1 to disable)"
-            default 25
+            default -1
     endmenu
 
     menu "Power ADC Calibration (PWR-7, DSP-P)"
@@ -58,15 +58,15 @@ menu "Group 3 Robot Node Configuration"
             range 500 5000
             default 1667
             help
-                Nominal 100k / 20k divider -> 20/(100+20) = 0.1667 -> 1667.
+                Nominal 100k / (10k+10k) divider -> 20/(100+20) = 0.1667 -> 1667.
                 Replace with multimeter-measured V_adc / V_pack * 10000 (PWR-7).
 
         config ROBOT_RAIL_DIV_RATIO_X10000
             int "5 V rail divider ratio V_adc/V_rail x 10000"
             range 1000 10000
-            default 4500
+            default 4545
             help
-                Nominal 22k / 18k divider -> 18/(22+18) = 0.4500 -> 4500.
+                Nominal (10k+2k) / 10k divider -> 10/(12+10) = 0.4545 -> 4545.
                 Replace with multimeter-measured V_adc / V_rail * 10000 (PWR-7).
 
         config ROBOT_DSP_CSV_LOG
@@ -89,6 +89,15 @@ menu "Group 3 Robot Node Configuration"
             default n
             help
                 Compare cold flash cache vs IRAM latency for first press after reset.
+
+        config ROBOT_CAN_SELF_TEST
+            bool "Bench-only: TWAI self-test (no-ACK) mode for single-ESP32 testing"
+            default n
+            help
+                Enable TWAI no-ACK self-test mode so a single ESP32 with a jumper wire from
+                CAN_TX (GPIO21) to CAN_RX (GPIO22) can complete CAN transmissions and trigger
+                on_tx_done without a transceiver or second CAN node. MUST be disabled (n) on
+                the real multi-node CAN bus.
     endmenu
 
 endmenu

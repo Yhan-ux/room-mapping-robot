@@ -5,7 +5,7 @@ Structured per spec Section 10.1 (`robot-deliverables` skill). Target: 7 concise
 ---
 
 ## Slide 1 · Subsystem Overview (One Picture)
-* **Visual:** KiCad schematic ([docs/kicad/group3_power_node.kicad_sch](kicad/group3_power_node.kicad_sch), exported to PDF) showing the 3S 18650 pack (`BMS -> fuse -> switch -> J1/J2 -> 5 V buck`), ESP32-DevKitC V4 Robot Node, SN65HVD230 CAN transceiver, and Laptop Dashboard + Phone remote.
+* **Visual:** KiCad schematic ([docs/kicad/group3_power_node.kicad_sch](kicad/group3_power_node.kicad_sch), exported to PDF) showing the split-power design (`3S 18650 motor pack -> BMS -> F1 -> SW1 -> G1 VM` + `2S 18650 logic pack -> 2S BMS -> F2 -> SW3 -> low-dropout 5 V buck` with joined star ground), ESP32-DevKitC V4 Robot Node, `SW2` hardware stop button, SN65HVD230 CAN transceiver, and Laptop Dashboard + Phone remote.
 * **Interfaces owned:**
   * **CAN (500 kbit/s):** Sends `STOP (0x010)`, `DRIVE_CMD (0x100, 100 ms)`, `SCAN_CMD (0x200)`, `POWER (0x300, 1 s)`; receives `ODOM`, `LIDAR_STATUS`, `120× SCAN_DATA + SCAN_END + ROOM`.
   * **MQTT (sole client, `SYS-4`):** Publishes `power/drive/lidar` status, `odom`, `scan`, `telemetry`, `mode`; subscribes to `robot/remote/#`.
@@ -16,8 +16,10 @@ Structured per spec Section 10.1 (`robot-deliverables` skill). Target: 7 concise
 * **Safety triggers:** Button (1), remote stop (2), critical battery (3), front wall `< 300 mm` moving forward (4), ODOM silent `> 500 ms` (5), broker disconnect (2), plus 300 ms remote-drive timeout → mode 0 (`PWR-9`).
 
 ## Slide 3 · Power Design & Dashboard (`PWR-1`, `PWR-4`–`PWR-8`)
-* **Power chain:** 3S Li-ion (`12.6 V < 13.5 V` TB6612FNG limit) → BMS → Fuse (`[TBD]` A) → Switch → Motor feed + 5 V Buck (`[TBD]` V under `[TBD]` A load).
-* **Battery life (`PWR-8`):** Usable capacity (12.6 V → 10.5 V) ÷ total measured robot current = `[TBD]` min.
+* **Split-power chain (isolated from motor sag, joined star GND):**
+  * **Motor Pack (`BT1`):** 3S Li-ion (`12.6 V < 13.5 V` TB6612FNG limit) → 3S BMS → `F1` (`[TBD]` A) → `SW1` → `J3` Group 1 `VM` + Pack ADC divider.
+  * **5 V Logic/Lidar Pack (`BT2`):** 2S Li-ion (`8.4 V` max) → 2S BMS → `F2` (`5 A`) → `SW3` → low-dropout sync 5 V Buck (`[TBD]` V under `[TBD]` A load, `PWR-6`) → all 3 boards + LDS02RR lidar.
+* **Battery life (`PWR-8`):** Usable capacity (`4.2 → 3.5 V/cell`) ÷ current = `[TBD]` min (3S motors) / `[TBD]` min (2S 5 V rail).
 * **Dashboard:** Web/SSE + `paho-mqtt` v2 (`dashboard/`): real-time map, scan list, battery strip chart, phone `--lan` mode, `unknown` rule when robot node offline, 35/35 unit tests passing, `.jsonl`/`.csv` evidence logging.
 
 ## Slide 4 · Specification vs. Measurements (ES Table)

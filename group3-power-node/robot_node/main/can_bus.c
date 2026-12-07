@@ -107,6 +107,11 @@ void can_bus_init(gpio_num_t tx_gpio, gpio_num_t rx_gpio,
         },
         .tx_queue_depth = 16,
         .fail_retry_cnt = -1,
+#ifdef CONFIG_ROBOT_CAN_SELF_TEST
+        .flags = {
+            .enable_self_test = 1,
+        },
+#endif
     };
 
     ESP_ERROR_CHECK(twai_new_node_onchip(&cfg, &s_node));
@@ -119,8 +124,14 @@ void can_bus_init(gpio_num_t tx_gpio, gpio_num_t rx_gpio,
     ESP_ERROR_CHECK(twai_node_register_event_callbacks(s_node, &cbs, NULL));
     ESP_ERROR_CHECK(twai_node_enable(s_node));
 
-    ESP_LOGI(TAG, "TWAI enabled at 500 kbit/s (TX=%d, RX=%d, RX queue=%d)",
-             (int)tx_gpio, (int)rx_gpio, CAN_RX_QUEUE_LEN);
+    ESP_LOGI(TAG, "TWAI enabled at 500 kbit/s (TX=%d, RX=%d, RX queue=%d%s)",
+             (int)tx_gpio, (int)rx_gpio, CAN_RX_QUEUE_LEN,
+#ifdef CONFIG_ROBOT_CAN_SELF_TEST
+             ", SELF-TEST NO-ACK"
+#else
+             ""
+#endif
+             );
 }
 
 QueueHandle_t can_bus_rx_queue(void)

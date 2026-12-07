@@ -24,6 +24,7 @@ import core
 ODOM_STATES = {0: "holding", 1: "moving", 2: "move done", 3: "stopped"}
 TRAIL_MAX = 3000          # odometry points kept (10 min at 200 ms)
 STALE_S = 3.0             # telemetry / odom older than this is shown as stale
+POWER_TIMEOUT_S = 2.5     # 1 Hz telemetry missing longer than this -> show robot node offline without waiting ~15 s for LWT
 LOG_MAX = 300
 TELEMETRY_COLS = ["pack_mv", "rail5_mv", "state"]
 ODOM_COLS = ["x_mm", "y_mm", "h_deg", "state"]
@@ -43,6 +44,7 @@ class Hub:
         self.clock = clock
         self.link_text, self.link_up = "connecting", False
         self.statuses = {}            # last payload on robot/<node>/status
+        self.t_power_online = None    # clock time robot/power/status last reported online
         self.mode = None              # what the robot node reports on robot/mode
         self.telemetry, self.t_telemetry = None, None
         self.odom, self.t_odom = None, None
@@ -80,10 +82,27 @@ class Hub:
                 q.put_nowait(("snapshot", self.snapshot()))
 
     # ---------- state the page shows ----------
-    def node_states(self):
-        nodes = {n: core.node_display(self.statuses, n, self.link_up) for n in ("power", "drive", "lidar")}
+    def _power_timed_out(self, now):
+        """True when 1 Hz telemetry has been seen from the robot node and has stopped for > POWER_TIMEOUT_S."""
+        if self.statuses.get("power") != "online" or self.t_telemetry is None:
+            return False
+        ref = self.t_telemetry if self.t_power_online is None else max(self.t_telemetry, self.t_power_online)
+        return (now - ref) > POWER_TIMEOUT_S
+
+    def node_states(self, now=None):
+        if now is None:
+            now = self.clock()
+        statuses = dict(self.statuses, power="offline") if self._power_timed_out(now) else self.statuses
+        nodes = {n: core.node_display(statuses, n, self.link_up) for n in ("power", "drive", "lidar")}
         nodes["remote"] = "online" if self.link_up else "offline"
         return nodes
+
+    def _log_node_changes(self, before, after, suffix=""):
+        names = {"power": "Robot node", "drive": "Drive", "lidar": "Lidar"}
+        for n in ("power", "drive", "lidar"):
+            if before.get(n) != after[n]:
+                note = f" ({suffix})" if suffix and n == "power" and after[n] == "offline" else ""
+                self.log("ok" if after[n] == "online" else "warn", f"{names[n]} {after[n]}{note}")
 
     def _node_ages(self, nodes, now):
         """Seconds each node has been in the state shown (online, offline, unknown), as seen by the dashboard."""
@@ -94,7 +113,7 @@ class Hub:
 
     def status(self):
         now = self.clock()
-        nodes = self.node_states()
+        nodes = self.node_states(now)
         tel = odom = None
         if self.telemetry is not None:
             tel = dict(self.telemetry, age=round(now - self.t_telemetry, 1),
@@ -118,7 +137,11 @@ class Hub:
 
     def tick(self):
         with self.lock:
-            self._emit("status", self.status())
+            prev = dict(self.node_shown)
+            st = self.status()
+            if prev:
+                self._log_node_changes(prev, st["nodes"], suffix="telemetry timeout")
+            self._emit("status", st)
 
     def log(self, level, text):
         """level: info, ok, warn, error."""
@@ -148,13 +171,14 @@ class Hub:
             self.link_text, self.link_up = payload, up
             self._emit("status", self.status())
         elif topic in (core.T_POWER_STATUS, core.T_DRIVE_STATUS, core.T_LIDAR_STATUS):
-            before = self.node_states()
-            self.statuses[topic.split("/")[1]] = payload
-            after = self.node_states()
-            names = {"power": "Robot node", "drive": "Drive", "lidar": "Lidar"}
-            for n in ("power", "drive", "lidar"):
-                if before[n] != after[n]:
-                    self.log("ok" if after[n] == "online" else "warn", f"{names[n]} {after[n]}")
+            now = self.clock()
+            before = self.node_states(now)
+            node = topic.split("/")[1]
+            self.statuses[node] = payload
+            if node == "power" and payload == "online":
+                self.t_power_online = now
+            after = self.node_states(now)
+            self._log_node_changes(before, after)
             self._emit("status", self.status())
         elif topic == core.T_MODE:
             if payload != self.mode:
@@ -169,10 +193,16 @@ class Hub:
             old = self.telemetry.get("state") if self.telemetry else None
             if t.get("state") != old and t.get("state") in ("low", "critical"):
                 self.log("error" if t["state"] == "critical" else "warn", f"Battery {t['state']}")
-            self.telemetry, self.t_telemetry = t, self.clock()
+            now = self.clock()
+            before = self.node_states(now)
+            self.telemetry, self.t_telemetry = t, now
+            after = self.node_states(now)
             sample = [round(self.t_telemetry - self.t0, 2), int(t["pack_mv"]), int(t["rail5_mv"]), t.get("state")]
             self.tel_history.append(sample)
             self._emit("telemetry", sample)
+            if before != after:
+                self._log_node_changes(before, after)
+                self._emit("status", self.status())
             self._trace("telemetry", TELEMETRY_COLS, [int(t["pack_mv"]), int(t["rail5_mv"]), t.get("state", "")])
         elif topic == core.T_ODOM:
             o = json.loads(payload)

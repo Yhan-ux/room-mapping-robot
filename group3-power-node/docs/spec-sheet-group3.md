@@ -12,14 +12,14 @@
 
 | ID | Target | Test method | Measured (mean ± spread, n) | Pass/Fail |
 |---|---|---|---|---|
-| **PWR-1** | 3S 18650 pack (< 13.5 V full) + 3S BMS + positive-lead fuse + switch after fuse; 5 V buck rail sized from SYS-10 | Visual & multimeter inspection of pack, order (`BMS -> fuse -> switch -> loads`), and full-charge voltage | Pack full: `[TBD bench]` V (< 13.5 V); Fuse: `[TBD]` A; Buck: `[TBD]` A | `[TBD]` |
+| **PWR-1** | 3S 18650 pack (< 13.5 V full) + 3S BMS + positive-lead fuse + switch after fuse; 5 V buck rail sized from SYS-10 (split 2S 18650 + 2S BMS + F2 + SW3 -> low-dropout 5 V buck, common GND) | Visual & multimeter inspection of both packs, order (`BMS -> fuse -> switch -> loads`), and full-charge voltages | 3S motor pack: `[TBD bench]` V (< 13.5 V), F1: `[TBD]` A; 2S logic pack: `[TBD bench]` V, F2: 5 A, Buck: `[TBD]` A | `[TBD]` |
 | **PWR-2** | Robot node samples pack (GPIO34/ADC1_CH6) and 5 V rail (GPIO35/ADC1_CH7), filters per DSP-P, transmits CAN `POWER` (0x300) every 1 s | Bench test with `can_stub` + `mosquitto_sub`; inspect CAN `0x300` and `robot/power/telemetry` | Firmware implemented & host-tested (`power_adc.c`, `power_dsp.c`); bench capture `[TBD]` | `[TBD]` |
 | **PWR-3** | Robot node runs `stopped`/`manual`, sends mode 0 + `SCAN_CMD` on `scan`, hardware stop button sends `STOP(1)`, publishes `odom`, `scan`, and node statuses | Bench test against `can_stub` + `mqtt_stub --play remote` | Core 1 state machine verified by 6 host C unit tests; bench run `[TBD]` | `[TBD]` |
 | **PWR-4** | Dashboard sends `manual`, `scan`, `stop` (not retained), `drive` at 100 ms while held, and publishes `robot/remote/status offline` before exiting | Tested against local Mosquitto 2.x + `tools/mqtt_stub.py --play robot` (Edge + Pixel 7 phone `--lan`) | 10–12 `drive` frames/s + `{0,0}` on release; `offline` published on Quit/Ctrl+C; 35/35 unit tests pass | **Pass** |
 | **PWR-5** | Dashboard draws scans at held poses, lists length/width/turn, and shows drive/lidar as `unknown` whenever `robot/power/status` is `offline` | `mqtt_stub --play robot`, `lidar off`, stub killed, and `--no-mqtt --load` replay (`room-5200x2400.jsonl`) | 4000×3000 room -> 4005–4006 × 3004 mm; lidar offline < 0.8 s; stub killed -> drive/lidar `unknown` | **Pass** |
 | **PWR-6** | 5 V rail remains within `4.75–5.25 V` under stated load | Multimeter measurement at 5 V rail output: no load and at stated SYS-10 5 V load (`[TBD]` A) | No load: `[TBD]` V; Loaded (`[TBD]` A): `[TBD]` V (n = `[TBD]`) | `[TBD]` |
 | **PWR-7** | Reported pack and rail voltages agree with multimeter within `±5 %` | Compare `robot/power/telemetry` against calibrated multimeter at 3 pack voltages + rail | Pack max err: `[TBD]` %; Rail max err: `[TBD]` % (n = 3 voltages) | `[TBD]` |
-| **PWR-8** | Predicted battery life (full 12.6 V to `low` 10.5 V) at robot's total current | `usable_mAh / total_I_mA` using cell datasheet curve (down to 3.5 V/cell) & `docs/calc_power_budget.py` | `[TBD]` min at `[TBD]` mA total pack current | `[TBD]` |
+| **PWR-8** | Predicted battery life (full to `low`) at robot's total current (limiting pack of split 3S motors + 2S 5 V rail) | `usable_mAh / I_mA` per pack down to 3.5 V/cell using cell datasheet & `docs/calc_power_budget.py` | 3S motors: `[TBD]` min; 2S 5 V rail: `[TBD]` min (limiting: `[TBD]` min) | `[TBD]` |
 | **PWR-9** | Remote commands appear on MQTT and `DRIVE_CMD` follows on `can_stub`; laptop Wi-Fi off while driving -> `DRIVE_CMD` mode 0 within `500 ms` | `mqtt_stub --play remote` (`drive 200 200 5`), disable laptop Wi-Fi, measure time from last remote drive to first mode 0 on `can_stub` (n ≥ 10) | Timeout implemented at 300 ms in `node_logic.c` (host-verified); bench 10-run latency `[TBD]` ms | `[TBD]` |
 | **PWR-10** | Time from stop button falling edge to CAN `STOP` frame transmitted (`on_tx_done`), stated from CAO-P worst case | Hardware `esp_timer_get_time()` in `stop_path.c`, ≥ 10 presses per case (CAO-P-1) | Worst case (chosen placement): `[TBD]` µs (mean ± sd, n ≥ 10) | `[TBD]` |
 | **PWR-11** | Against `can_stub`: `odom` follows `ODOM` (200 ms); whole scan published with held `SCAN_CMD` pose; 1 withheld `SCAN_DATA` frame -> dropped; stopped frames -> node `offline` within `1 s` | `can_stub` normal scan + withhold 1 block + stop `ODOM`/`LIDAR_STATUS` streams | Verified in host C tests (`scan_asm.c` + `dashboard/core.py`, 1914 B JSON); bench run `[TBD]` | `[TBD]` |
@@ -30,11 +30,11 @@
 |---|---|---|---|
 | **SYS-1** | ≥ 2 RTOS tasks with stated priorities & hard/soft deadlines; safe sharing | 6 tasks pinned across Core 0 & Core 1 (`stop_path` P24, `can_rx` P21, `control` P20 hard 100 ms, `power` P15, `mqtt_pub` P8, `esp-mqtt`); queues + Core 1 mutex | Code in `robot_node/main/main.c` |
 | **SYS-3** | Stop never waits on Wi-Fi/broker | `stop_path` & `control` run on Core 1 and NEVER call MQTT APIs or wait on Core 0 locks; all Core 1 → Core 0 posts use `xQueueSend(..., 0)` | Code inspection + bench Wi-Fi-off test `[TBD]` |
-| **SYS-4** | Sole MQTT client; LWT `offline` retained; `online` retained on connect | `net_mqtt.c`: `keepalive = 10 s`, LWT `offline` QoS 1 retained on `robot/power/status`, publishes `online` QoS 1 retained in `MQTT_EVENT_CONNECTED` | Bench pull-power test (< 15 s) `[TBD]` |
+| **SYS-4** | Sole MQTT client; LWT `offline` retained; `online` retained on connect | `net_mqtt.c`: `keepalive = 10 s`, LWT `offline` QoS 1 retained on `robot/power/status`, publishes `online` QoS 1 retained in `MQTT_EVENT_CONNECTED` | **Pass** — bench pull-USB test (`logs/sys4_lwt_capture.txt`): `online` `[R]` on connect; LWT `offline` fired **15.81 s** after last telemetry (`1.5 × 10 s` keepalive + broker tick) |
 | **SYS-5** | Passes alone against stubs | Dashboard tested with `mqtt_stub`; `robot_node` to be bench-tested with `can_stub` + `mqtt_stub` | Dashboard **Pass**; robot node `[TBD]` |
-| **SYS-6** | Two labeled connectors: power + CAN (`CANH, CANL, GND`) | `J_PWR_IN` (pack/bench 12 V) and `J_CAN` (`CANH`, `CANL`, `GND`) on robot node perfboard | Inspection `[TBD]` |
+| **SYS-6** | Two labeled connectors: power + CAN (`CANH, CANL, GND`) | Power inputs `J2` (`J_MOT_IN`, XT30-M) & `J9` (`J_2S_IN`, T-Plug-M; Y-cable from 12 V bench supply) + CAN `J7`/`J10` (`J_CAN_1`/`J_CAN_2`, JST-XH-M) | Inspection `[TBD]` |
 | **SYS-7** | 120 Ω CAN termination at physical bus ends only (~60 Ω power off) | SN65HVD230 termination jumper agreed with Groups 1 & 2; measure `R(CANH, CANL)` power off | Measured: `[TBD]` Ω |
-| **SYS-8** | Runs from pack alone; joined grounds | Common ground star (`Pack-`, BMS `P-`, Buck `GND`, ESP32 `GND`, CAN `GND`, motor driver `GND`) | Inspection + joined run `[TBD]` |
+| **SYS-8** | Runs from pack(s) alone; joined grounds | Split 3S motor pack + 2S 5 V logic pack (teacher-confirmed) sharing one star ground (`J2-2`, `J9-2`, Buck `GND`, ESP32 `GND`, CAN `GND`, motor driver `GND`) | Inspection + joined run `[TBD]` |
 | **OPT-5** | Map replay from recorded `.jsonl` without broker | `python dashboard.py --no-mqtt --load ../logs/room-5200x2400.jsonl` | **Pass** (7 scans replayed; 5199–5224 × 2395–2413 mm) |
 
 ### 1.3 Contract Design Choices (Where Spec Is Silent)
@@ -87,9 +87,9 @@
 * **Pre-bench C code vs. SciPy `lfilter` (`test_robot_node.c` → `dsp/coef.json`):** `n = 194` decimated outputs, decimation phase `[9]`, `max |err| = 0.004416 mV`, `rms = 0.001398 mV` (**PASS**, tolerance `1.0 mV`).
 * **Simulated quiet-state noise spread:** raw SD `65.17 mV` → filtered SD `10.46 mV` (`6.2×` reduction).
 * **Plots:** `logs/dsp_p_response.png` (magnitude & group delay) and `logs/dsp_p_load_step.png` (100 ms motor-inrush sag to 10.35 V rejected without false `low`, sustained discharge transitions `ok -> low`, 0.25 V hysteresis prevents chatter at 10.62 V, recovery above 10.75 V, latched `critical` below 9.90 V).
-* **Live board verification (to complete on hardware):**
-  * Board vs `lfilter` max error (`compare_board.py --tol 1 --skip 60`): `[TBD bench]` mV
-  * Pack reading SD, load off: before `[TBD]` mV → after `[TBD]` mV
+* **Live board verification (`logs/dsp_p_bench_quiet.csv`, 946 raw 100 Hz samples / n = 88 steady-state decimated 10 Hz outputs, 12 V supply on perfboard):**
+  * Board vs `lfilter` max error (`skip = 60`, tol `1.0 mV`): **`0.0037 mV`** (RMS `0.0017 mV`, **PASS** — 272× tighter than 1 mV limit)
+  * Pack reading SD, load off: before **`25.95 mV`** → after **`6.41 mV`** (**`4.05×` reduction**; mean `12,080 mV`)
   * Recorded motor-start load step plot: `logs/dsp_p_bench_load_step.png` `[TBD]`
 
 ---

@@ -203,5 +203,42 @@ class HubTests(unittest.TestCase):
         self.hub.handle(core.T_SCAN, scan_json(rpm=298.5))
         self.assertEqual(self.hub.scans[-1]["row"]["rpm"], 298.5)
 
+    def test_power_telemetry_timeout_marks_offline_before_lwt(self):
+        h = self.hub
+        self.clock.t = 1.0
+        h.handle(core.T_POWER_STATUS, "online")
+        h.handle(core.T_DRIVE_STATUS, "online")
+        h.handle(core.T_MODE, "manual")
+        h.handle(core.T_TELEMETRY, json.dumps({"pack_mv": 12000, "rail5_mv": 5000, "state": "ok"}))
+        self.assertEqual(h.status()["nodes"]["power"], "online")
+        self.assertEqual(h.status()["nodes"]["drive"], "online")
+
+        # 2.0 s later: still within POWER_TIMEOUT_S
+        self.clock.t = 3.0
+        h.tick()
+        self.assertEqual(h.status()["nodes"]["power"], "online")
+
+        # 2.6 s after last telemetry: flips offline immediately without waiting 15 s for LWT
+        self.clock.t = 3.6
+        h.tick()
+        st = h.status()
+        self.assertEqual(st["nodes"]["power"], "offline")
+        self.assertEqual(st["nodes"]["drive"], "unknown")
+        self.assertIsNone(st["mode"])
+        self.assertTrue(any("telemetry timeout" in e["text"] for e in h.events))
+
+        # Later LWT offline arrives: no duplicate Robot node offline log
+        n_events = len(h.events)
+        self.clock.t = 16.0
+        h.handle(core.T_POWER_STATUS, "offline")
+        self.assertEqual(len(h.events), n_events)
+
+        # Reconnect: power online snaps back immediately before first new telemetry
+        self.clock.t = 20.0
+        h.handle(core.T_POWER_STATUS, "online")
+        self.assertEqual(h.status()["nodes"]["power"], "online")
+        self.assertEqual(h.status()["nodes"]["drive"], "online")
+
+
 if __name__ == "__main__":
     unittest.main()

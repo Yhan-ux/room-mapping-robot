@@ -19,7 +19,9 @@
     "rule_severities": {}
   },
   "libraries": {
-    "pinned_footprint_libs": [],
+    "pinned_footprint_libs": [
+      "Group3"
+    ],
     "pinned_symbol_libs": [
       "Group3"
     ]
