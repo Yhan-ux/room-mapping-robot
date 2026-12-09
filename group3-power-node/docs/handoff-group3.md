@@ -14,8 +14,8 @@ Everything below reflects the **exact physical state of the hardware and code** 
 | **`DSP-P-1` Live Board Capture** | **PASSED** | [logs/dsp_p_bench_quiet.csv](../logs/dsp_p_bench_quiet.csv) (`946` raw 100 Hz samples, `n = 88` steady-state): max `|board - lfilter|` = **`0.0037 mV`** (limit `1.0 mV`), raw SD **`25.95 mV` → `6.41 mV`** (`4.05×` cleaner), mean `12,080 mV`. |
 | **`SYS-4` MQTT LWT Test** | **PASSED** | [logs/sys4_lwt_capture.txt](../logs/sys4_lwt_capture.txt): `robot/power/status` publishes `online` retained on connect and flips to `offline` via LWT **15.81 s** after power cut. |
 | **Dashboard & Remote (`PWR-4`, `PWR-5`, `OPT-5`)** | **PASSED** | 36/36 unit tests pass (`.\robot.ps1 test`); live web + phone remote (`--lan`) + offline map replay (`.\robot.ps1 replay`). |
-| **ESP32 #1 (`robot_node`)** | **Flashed** | Flashed with real 2-node CAN bus config (`CONFIG_ROBOT_CAN_SELF_TEST=n`, `DSP_CSV_LOG=n`, `LED=-1`, `PACK=1667`, `RAIL=4545`). |
-| **ESP32 #2 (`can_stub`)** | **Flashed** | Flashed with [can_stub/main/main.c](../can_stub/main/main.c) emulating Group 1 (`ODOM` 50 ms) + Group 2 (`LIDAR_STATUS` 100 ms + 4000×3000 mm 120-frame room scans). |
+| **2-ESP32 Standalone Bench Suite (`SYS-5`, `PWR-2`, `PWR-3`, `PWR-9`, `PWR-11`)** | **8 / 8 PASSED** | [logs/standalone_bench_capture.txt](../logs/standalone_bench_capture.txt) & [logs/standalone_2esp_dashboard.png](../logs/standalone_2esp_dashboard.png): live drive + `418.0 ± 49.2 ms` (`max 457.2 ms`, `n=10`) deadman cutoff (`PWR-9`), remote `STOP(2)`, wall-ahead `STOP(4)`, full `360/360` `4000×3000 mm` room scan at exact held pose in `476 ms`, withheld block 50 dropped, `lidar off` → `562.8 ms`, `odom off` → `514.0 ms` + `STOP(5)`. |
+| **ESP32 #1 (`robot_node`) & ESP32 #2 (`can_stub`)** | **Flashed & Live** | Verified end-to-end over hardware TWAI open-drain (`D21 ↔ D21`, `GND ↔ GND`, `50 kbit/s` bench mode) because both initial `WCMCU-230` transceivers failed pin-echo diagnostics (`hi=1 lo=1`). Git defaults stay at real `500 kbit/s` differential CAN (`CONFIG_ROBOT_CAN_DIRECT_OD=n`, `CAN_DIRECT_OD=0`) ready for replacement `SN65HVD230` modules. |
 
 ---
 
@@ -45,25 +45,12 @@ Visual pin & test maps:
 
 ---
 
-## 3. Exact Point Where We Paused — Do This FIRST (5 Minutes)
+## 3. Finding on Our Two `WCMCU-230` Transceivers & How We Verified Standalone
 
-Right before handoff, both `robot_node` and `can_stub` booted cleanly, but **both reported `esp_twai: node is bus off`**, meaning the two `WCMCU-230` transceivers weren't echoing/seeing each other on CAN yet.
+Software pin-echo diagnostics on both initial `WCMCU-230` boards proved both clones idle at `3.3 V` / `1.5 V` on `CANH`/`CANL` yet never echo `CTX (D21) → CRX (D22)` (`hi=1 lo=1` in both orientations) — even against Group 1's finished board.
 
-**Fix it in 3 quick checks:**
-1. **Power OFF (unplug both USBs) → Multimeter Ohms (`200 Ω`) across `CANH` and `CANL`:**
-   * Should read **`~60 Ω`** (`120 Ω || 120 Ω`). Record this number for **`SYS-7`**!
-   * If `120 Ω` or `OL`: one `CANH`/`CANL` wire is loose. If `0 Ω`: `CANH` and `CANL` are shorted.
-2. **Power ON (plug both USBs in) → Multimeter DC Volts on both `WCMCU-230` boards (`GND` to `3V3`):**
-   * Must read **`~3.3 V`** on both modules.
-3. **Check `CTX` and `CRX`:**
-   * Make sure `CTX → D21` and `CRX → D22` (matching the silkscreen on each `WCMCU-230`). If both still report `bus off` despite `~60 Ω` and `3.3 V`, **swap `CTX ↔ CRX`** on both transceivers (some `WCMCU-230` clones silkscreen them reversed).
-
-Once wired properly, opening a serial monitor (`115200 baud`) on `can_stub` will immediately show:
-```text
-[RX] DRIVE_CMD mode=0 seq=...
-[RX] POWER pack=12080 mV rail5=5070 mV state=0
-```
-and `robot_node` will log `Drive status -> online` and `Lidar status -> online`!
+* **How we proved Group 3 end-to-end today:** Both `robot_node` (`CONFIG_ROBOT_CAN_DIRECT_OD=y`, `CONFIG_ROBOT_BENCH_USB_NO_12V=y`) and `can_stub` (`#define CAN_DIRECT_OD 1`) support a bench-only **2-wire hardware open-drain TWAI mode** (`J11 Col 22 D21 ↔ COM13 D21` and `J11 Col 21 GND ↔ COM13 GND`, `50 kbit/s`, zero transceivers) that runs the **real ESP32 TWAI controller** and passed all **8/8** standalone tests (`PWR-2`, `PWR-3`, `PWR-9`, `PWR-11`, `SYS-5`).
+* **Switching back for the joined robot:** Replace the defective `WCMCU-230` modules with known-good `SN65HVD230` transceivers (confirm `~60 Ω` across `CANH`–`CANL` with power OFF for `SYS-7`), keep the git defaults (`CONFIG_ROBOT_CAN_DIRECT_OD=n`, `CONFIG_ROBOT_BENCH_USB_NO_12V=n`, `CAN_DIRECT_OD=0`), and re-flash `robot_node` for `500 kbit/s` differential CAN + live ADC1 battery sensing.
 
 ---
 
@@ -104,24 +91,14 @@ Because `sdkconfig` and `config.local.json` are git-ignored (no passwords in git
 
 Complete these in order and write the measured numbers into [spec-sheet-group3.md](spec-sheet-group3.md):
 
-1. **`SYS-7` (CAN Termination):** Record power-off multimeter Ohms across `CANH–CANL` (`~60 Ω`).
-2. **`PWR-6` (5 V Rail Under Load):** Measure `+5V` at `J4`/`J5` with **no load** (`5.076 V`) and with a **`~2 A` dummy load** (e.g. two `4.7 Ω 10 W` resistors in parallel = `2.35 Ω`) → confirm `4.75–5.25 V`.
+1. **`SYS-7` (CAN Termination):** Replace defective `WCMCU-230` clones with known-good `SN65HVD230` transceivers and record power-off multimeter Ohms across `CANH–CANL` (`~60 Ω`).
+2. **`PWR-6` (5 V Rail Under Load):** Measure `+5V` at `J4`/`J5` with **no load** (`5.076 V` done) and with a **`~2 A` dummy load** (e.g. two `4.7 Ω 10 W` resistors in parallel = `2.35 Ω`) → confirm `4.75–5.25 V`.
 3. **`PWR-7` (ADC Calibration at 3 Voltages):** Feed 3 voltages into `3S TAP` (e.g., `10.2 V`, `11.1 V`, `12.4 V`) + check `5 V` rail; compare `robot/power/telemetry` against your multimeter → confirm `< 5%` error. *(If off, update `ROBOT_PACK_DIV_RATIO_X10000` / `ROBOT_RAIL_DIV_RATIO_X10000` in `menuconfig`.)*
-4. **`PWR-9` (Remote Drive + Wi-Fi Cutoff `< 500 ms`):**
-   * Click **Manual** on dashboard and hold arrow keys → confirm `DRIVE_CMD mode=1` prints on `can_stub` and the robot moves on the dashboard!
-   * While holding forward, **turn off laptop Wi-Fi / hotspot** → confirm `can_stub` logs `DRIVE_CMD mode=0` within **`< 500 ms`** (repeat `n = 10` runs).
-5. **`PWR-11` (ODOM, Full Scan, Dropped Frame, Offline `< 1 s`):**
-   * Click **Scan** on dashboard → `can_stub` sends 120 `SCAN_DATA` + `SCAN_END` + `ROOM` → confirm `4000 × 3000 mm` room draws live on dashboard!
-   * In `can_stub` serial monitor, type **`drop`** then click **Scan** → confirm incomplete scan is **dropped** (not published to map).
-   * Type **`lidar off`** → dashboard marks Lidar **`offline` within `< 1 s`**. Type **`lidar on`** to restore.
-   * Type **`odom off`** → dashboard marks Drive **`offline` within `< 1 s`** and `can_stub` prints **`*** STOP reason=5 ***`**. Type **`odom on`** to restore.
-6. **`PWR-10` & `CAO-P-1..3` (Stop Button Timing):**
-   * With `SW2` connected to `J_SW2` (and CAN bus working so `on_tx_done` fires), capture `CAO,<case>,<us>` lines from `robot_node` UART:
-     * **10+ presses** right after reset (`first_after_reset`)
-     * **10+ presses** during telemetry spaced `≥ 10 s` apart (`during_telemetry`)
+4. **`PWR-9` & `PWR-11`:** **ALREADY PASSED (`8/8`)** in [logs/standalone_bench_capture.txt](../logs/standalone_bench_capture.txt) (`418.0 ± 49.2 ms` max `457.2 ms` cutoff `n=10`, full `360/360` room scan, dropped block 50 ignored, `lidar off` `562.8 ms`, `odom off` `514.0 ms` + `STOP 5`, `wall 200` + `STOP 4`, remote `STOP 2`).
+5. **`PWR-10` & `CAO-P-1..3` (Stop Button Timing):**
+   * With `SW2` connected to `J_SW2` and `500 kbit/s` differential CAN working, capture `CAO,<case>,<us>` lines from `robot_node` UART (`10+` `first_after_reset` and `10+` `during_telemetry` spaced `≥ 10 s`).
    * Run `python ../.claude/skills/robot-cao/scripts/cao_stats.py stats logs/cao_log.txt` and `amdahl` / `budget` per [README.md](../README.md#10-cao-part-cao-p-the-stop-path).
-   * *(Optional comparison: toggle `CONFIG_ROBOT_STOP_PATH_ISR_TX=y` for Design A vs Design B.)*
-7. **`PWR-1` & `SYS-8` (Final Joining with Packs, Fuse & Switch):**
+6. **`PWR-1` & `SYS-8` (Final Joining with Packs, Fuse & Switch):**
    * Connect **3S motor pack** (`3S BMS → F1 Motor Fuse 5–10 A → SW1 ≥ 10 A Switch → Group 1 VM + 3S TAP`) and **2S logic pack** (`2S BMS → F2 5 A Fuse → LM2596 → 5V IN`).
    * Unplug USB, install **`JP1` shunt cap**, and verify full robot runs untethered on battery alone (`SYS-8`).
    * Bring a **spare `F1` fuse** and **charged packs** on demo day!

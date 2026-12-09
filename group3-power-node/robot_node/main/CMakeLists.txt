@@ -13,6 +13,8 @@ idf_component_register(
         esp_driver_twai
         esp_driver_gptimer
         esp_driver_gpio
+        hal
+        soc
         esp_adc
         esp_wifi
         esp_event

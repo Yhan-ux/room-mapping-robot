@@ -21,6 +21,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "driver/gpio.h"
 #include "driver/uart.h"
 #include "esp_err.h"
 #include "esp_log.h"
@@ -30,10 +31,14 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/queue.h"
 #include "freertos/task.h"
+#include "hal/gpio_ll.h"
 #include "robot_can.h"
+#include "soc/gpio_struct.h"
 
 #define CAN_TX_GPIO     GPIO_NUM_21
 #define CAN_RX_GPIO     GPIO_NUM_22
+/* Set to 1 for 2-wire transceiverless bench testing (D21<->D21, GND<->GND); 0 for real SN65HVD230 */
+#define CAN_DIRECT_OD   0
 #define ROOM_LEN_MM     4000.0f
 #define ROOM_WID_MM     3000.0f
 #define WHEELBASE_MM    180.0f
@@ -429,18 +434,34 @@ void app_main(void)
     s_rx_q = xQueueCreate(64, sizeof(rx_msg_t));
     configASSERT(s_rx_q != NULL);
 
+#if CAN_DIRECT_OD
+    gpio_num_t eff_rx = CAN_TX_GPIO;
+    const uint32_t eff_bitrate = 50000; /* 20 us/bit fits internal pull-up rise time with 0 external parts */
+    gpio_set_direction(CAN_TX_GPIO, GPIO_MODE_INPUT_OUTPUT_OD);
+    gpio_set_pull_mode(CAN_TX_GPIO, GPIO_PULLUP_ONLY);
+#else
+    gpio_num_t eff_rx = CAN_RX_GPIO;
+    const uint32_t eff_bitrate = 500000;
+#endif
+
     twai_onchip_node_config_t cfg = {
         .io_cfg = {
             .tx                = CAN_TX_GPIO,
-            .rx                = CAN_RX_GPIO,
+            .rx                = eff_rx,
             .quanta_clk_out    = GPIO_NUM_NC,
             .bus_off_indicator = GPIO_NUM_NC,
         },
-        .bit_timing = { .bitrate = 500000 },
+        .bit_timing = { .bitrate = eff_bitrate },
         .tx_queue_depth = 32,
         .fail_retry_cnt = -1,
     };
     ESP_ERROR_CHECK(twai_new_node_onchip(&cfg, &s_node));
+
+#if CAN_DIRECT_OD
+    gpio_ll_od_enable(&GPIO, CAN_TX_GPIO);
+    gpio_input_enable(CAN_TX_GPIO);
+    gpio_pullup_en(CAN_TX_GPIO);
+#endif
 
     twai_event_callbacks_t cbs = {
         .on_rx_done      = on_rx_done,
@@ -449,7 +470,9 @@ void app_main(void)
     ESP_ERROR_CHECK(twai_node_register_event_callbacks(s_node, &cbs, NULL));
     ESP_ERROR_CHECK(twai_node_enable(s_node));
 
-    printf("\n=== Group 3 Standalone CAN Stub Ready (500 kbit/s, TX=GPIO21, RX=GPIO22) ===\n");
+    printf("\n=== Group 3 Standalone CAN Stub Ready (%lu kbit/s, TX=GPIO%d, RX=GPIO%d%s) ===\n",
+           (unsigned long)(eff_bitrate / 1000U), (int)CAN_TX_GPIO, (int)eff_rx,
+           CAN_DIRECT_OD ? ", 2-WIRE OPEN-DRAIN" : "");
     printf("Emulating Group 1 Drive (ODOM 50ms) + Group 2 Lidar (4000x3000 room)\n");
     printf("Type: odom off|on | lidar off|on | drop | wall <mm>|off | reset\n\n");
 
