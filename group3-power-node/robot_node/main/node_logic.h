@@ -21,17 +21,30 @@ extern "C" {
 #define NL_REMOTE_DRIVE_TIMEOUT_US   300000LL   /* 300 ms -> DRIVE_CMD mode 0 (PWR-9) */
 #define NL_NODE_SILENT_TIMEOUT_US    500000LL   /* 500 ms -> drive/lidar offline & STOP 5 */
 #define NL_WALL_STOP_MM              300U       /* front_mm < 300 && != 0 while moving forward */
+#define NL_AUTO_TURN_WALL_MM         650U       /* OPT-1: turn away when approaching wall */
 
 typedef enum {
     NODE_MODE_STOPPED = 0,
     NODE_MODE_MANUAL  = 1,
+    NODE_MODE_AUTO    = 2,
 } node_mode_t;
+
+typedef enum {
+    AUTO_PHASE_IDLE      = 0,
+    AUTO_PHASE_SCAN_REQ  = 1,
+    AUTO_PHASE_SCAN_WAIT = 2,
+    AUTO_PHASE_DRIVE     = 3,
+    AUTO_PHASE_TURN      = 4,
+    AUTO_PHASE_SETTLE    = 5,
+} auto_phase_t;
 
 typedef enum {
     REMOTE_CMD_NONE   = 0,
     REMOTE_CMD_MANUAL = 1,
     REMOTE_CMD_SCAN   = 2,
     REMOTE_CMD_STOP   = 3,
+    REMOTE_CMD_AUTO   = 4,
+    REMOTE_CMD_START  = 5,
 } remote_cmd_t;
 
 /* Actions emitted by one 100 ms control tick for the caller to transmit / queue. */
@@ -86,6 +99,10 @@ typedef struct {
     /* Latest filtered battery state from Core 1 power task */
     uint8_t           power_state;      /* RC_POWER_OK / LOW / CRITICAL */
     bool              broker_up;
+
+    /* OPT-1 autonomous mapping state (active only in NODE_MODE_AUTO) */
+    auto_phase_t      auto_phase;
+    uint16_t          auto_ticks;       /* 100 ms ticks elapsed in current auto_phase */
 } node_logic_t;
 
 void node_logic_init(node_logic_t *nl, uint8_t broker_lost_reason);

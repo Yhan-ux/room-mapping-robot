@@ -196,7 +196,9 @@ static void test_remote_parsers(void)
     assert(node_parse_remote_cmd("manual", 6) == REMOTE_CMD_MANUAL);
     assert(node_parse_remote_cmd(" scan\n", 6) == REMOTE_CMD_SCAN);
     assert(node_parse_remote_cmd("stop", 4) == REMOTE_CMD_STOP);
-    assert(node_parse_remote_cmd("auto", 4) == REMOTE_CMD_NONE);
+    assert(node_parse_remote_cmd("auto", 4) == REMOTE_CMD_AUTO);
+    assert(node_parse_remote_cmd("start", 5) == REMOTE_CMD_START);
+    assert(node_parse_remote_cmd("bogus", 5) == REMOTE_CMD_NONE);
 
     int16_t l = 0, r = 0;
     const char *js = "{\"l\": 200, \"r\": -150}";
@@ -340,6 +342,72 @@ static void test_power_dsp_and_hysteresis(const char *csv_out_path)
     assert(can_p.rail5_mv >= 4900U && can_p.rail5_mv <= 5100U);
 }
 
+static void test_auto_mode_opt1(void)
+{
+    assert(node_parse_remote_cmd("auto", 4) == REMOTE_CMD_AUTO);
+    assert(node_parse_remote_cmd("start\n", 6) == REMOTE_CMD_START);
+    assert(strcmp(node_mode_str(NODE_MODE_AUTO), "auto") == 0);
+
+    node_logic_t nl;
+    node_tick_out_t out;
+    node_logic_init(&nl, RC_STOP_REMOTE);
+    int64_t t = 1000000LL;
+
+    rc_odom_t odom = { .x_mm = 2000, .y_mm = 1500, .heading_cdeg = 0, .state = RC_ODOM_HOLDING };
+    rc_lidar_status_t lidar = { .speed_drpm = 3000, .front_mm = 1500, .state = RC_LIDAR_READY };
+
+    /* Enter auto -> holds idle until start */
+    node_logic_on_odom(&nl, &odom, t);
+    node_logic_on_lidar(&nl, &lidar, t);
+    node_logic_on_remote_cmd(&nl, REMOTE_CMD_AUTO);
+    node_logic_tick(&nl, t, &out);
+    assert(nl.mode == NODE_MODE_AUTO);
+    assert(out.mode_changed && out.new_mode == NODE_MODE_AUTO);
+    assert(out.send_drive_cmd && out.drive_cmd.mode == RC_MODE_HOLD);
+    assert(!out.send_scan_cmd);
+
+    /* Send start -> immediate SCAN_CMD with held pose */
+    t += 100000LL;
+    node_logic_on_odom(&nl, &odom, t);
+    node_logic_on_lidar(&nl, &lidar, t);
+    node_logic_on_remote_cmd(&nl, REMOTE_CMD_START);
+    node_logic_tick(&nl, t, &out);
+    assert(out.send_scan_cmd && out.scan_cmd.seq == 1U);
+    assert(out.drive_cmd.mode == RC_MODE_HOLD);
+
+    /* 12 ticks scan wait (HOLD), then forward DRIVE */
+    for (int i = 0; i < 12; i++) {
+        t += 100000LL;
+        node_logic_on_odom(&nl, &odom, t);
+        node_logic_on_lidar(&nl, &lidar, t);
+        node_logic_tick(&nl, t, &out);
+        assert(out.drive_cmd.mode == RC_MODE_HOLD);
+    }
+    t += 100000LL;
+    node_logic_on_odom(&nl, &odom, t);
+    node_logic_on_lidar(&nl, &lidar, t);
+    node_logic_tick(&nl, t, &out);
+    assert(out.drive_cmd.mode == RC_MODE_SPEEDS && out.drive_cmd.a == 200 && out.drive_cmd.b == 200);
+
+    /* Approach wall (front_mm = 500 < 650) -> turns in place instead of hitting wall */
+    lidar.front_mm = 500;
+    t += 100000LL;
+    node_logic_on_odom(&nl, &odom, t);
+    node_logic_on_lidar(&nl, &lidar, t);
+    node_logic_tick(&nl, t, &out);
+    assert(!out.send_stop);
+    assert(out.drive_cmd.mode == RC_MODE_SPEEDS && out.drive_cmd.a == -140 && out.drive_cmd.b == 140);
+
+    /* Remote stop halts auto cleanly */
+    t += 100000LL;
+    node_logic_on_odom(&nl, &odom, t);
+    node_logic_on_lidar(&nl, &lidar, t);
+    node_logic_on_remote_cmd(&nl, REMOTE_CMD_STOP);
+    node_logic_tick(&nl, t, &out);
+    assert(out.send_stop && out.stop_reason == RC_STOP_REMOTE);
+    assert(nl.mode == NODE_MODE_STOPPED);
+}
+
 int main(int argc, char **argv)
 {
     const char *dsp_csv   = NULL;
@@ -355,6 +423,7 @@ int main(int argc, char **argv)
     RUN_TEST(test_boot_and_manual_drive_timeout);
     RUN_TEST(test_all_stop_triggers);
     RUN_TEST(test_remote_parsers);
+    RUN_TEST(test_auto_mode_opt1);
     test_scan_assembly(scan_json);
     s_tests_passed++;
     printf("  [PASS] test_scan_assembly\n");

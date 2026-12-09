@@ -35,6 +35,7 @@
 | **SYS-6** | Two labeled connectors: power + CAN (`CANH, CANL, GND`) | Power inputs `J2` (`J_MOT_IN`, XT30-M) & `J9` (`J_2S_IN`, T-Plug-M; Y-cable from 12 V bench supply) + CAN `J7`/`J10` (`J_CAN_1`/`J_CAN_2`, JST-XH-M) | Inspection `[TBD]` |
 | **SYS-7** | 120 Ω CAN termination at physical bus ends only (~60 Ω power off) | SN65HVD230 termination jumper agreed with Groups 1 & 2; measure `R(CANH, CANL)` power off | Measured: `[TBD]` Ω |
 | **SYS-8** | Runs from pack(s) alone; joined grounds | Split 3S motor pack + 2S 5 V logic pack (teacher-confirmed) sharing one star ground (`J2-2`, `J9-2`, Buck `GND`, ESP32 `GND`, CAN `GND`, motor driver `GND`) | Inspection + joined run `[TBD]` |
+| **OPT-1** | Auto mode (`auto` / `start` autonomous scan-move-turn loop) | Live 2-ESP32 test (`COM7` + `COM13` + Dashboard) & host C test `test_auto_mode_opt1` (7/7 C tests) | Autonomous 300 mm steps + 90° wall-avoidance turns (`< 650 mm`): 3 consecutive `360/360` scans at `(2000,1500)`, `(2300,1500)`, `(2600,1500)` every `3.2 s`; clean `STOP` | **Pass** |
 | **OPT-5** | Map replay from recorded `.jsonl` without broker | `python dashboard.py --no-mqtt --load ../logs/room-5200x2400.jsonl` | **Pass** (7 scans replayed; 5199–5224 × 2395–2413 mm) |
 
 ### 1.3 Contract Design Choices (Where Spec Is Silent)
