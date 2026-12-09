@@ -98,6 +98,22 @@ menu "Group 3 Robot Node Configuration"
                 CAN_TX (GPIO21) to CAN_RX (GPIO22) can complete CAN transmissions and trigger
                 on_tx_done without a transceiver or second CAN node. MUST be disabled (n) on
                 the real multi-node CAN bus.
+
+        config ROBOT_CAN_DIRECT_OD
+            bool "Bench-only: 2-wire open-drain TWAI on CAN_TX (no transceivers)"
+            default n
+            help
+                Connect two ESP32s directly with 2 wires (D21 <-> D21 and GND <-> GND) using
+                hardware open-drain + pull-up on CAN_TX (GPIO21) for real 500 kbit/s TWAI
+                standalone testing without CAN transceivers. MUST be disabled (n) on the real
+                differential CAN bus with SN65HVD230 transceivers.
+
+        config ROBOT_BENCH_USB_NO_12V
+            bool "Bench-only: simulate 12.08V pack / 5.07V rail when testing on USB without 12V supply"
+            default n
+            help
+                Avoids 0V CRITICAL battery latch when running standalone USB bench tests without
+                the 12V battery pack or buck converter. MUST be disabled (n) for real ADC/power use.
     endmenu
 
 endmenu

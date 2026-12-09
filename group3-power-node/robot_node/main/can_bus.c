@@ -5,11 +5,14 @@
 
 #include <string.h>
 
+#include "driver/gpio.h"
 #include "esp_err.h"
 #include "esp_log.h"
 #include "esp_timer.h"
 #include "esp_twai.h"
 #include "esp_twai_onchip.h"
+#include "hal/gpio_ll.h"
+#include "soc/gpio_struct.h"
 
 static const char *TAG = "can_bus";
 
@@ -95,15 +98,25 @@ void can_bus_init(gpio_num_t tx_gpio, gpio_num_t rx_gpio,
     s_rx_q = xQueueCreate(CAN_RX_QUEUE_LEN, sizeof(can_rx_msg_t));
     configASSERT(s_rx_q != NULL);
 
+#ifdef CONFIG_ROBOT_CAN_DIRECT_OD
+    gpio_num_t eff_rx = tx_gpio;
+    const uint32_t eff_bitrate = 50000; /* 20 us/bit fits internal pull-up rise time with 0 external parts */
+    gpio_set_direction(tx_gpio, GPIO_MODE_INPUT_OUTPUT_OD);
+    gpio_set_pull_mode(tx_gpio, GPIO_PULLUP_ONLY);
+#else
+    gpio_num_t eff_rx = rx_gpio;
+    const uint32_t eff_bitrate = 500000;
+#endif
+
     twai_onchip_node_config_t cfg = {
         .io_cfg = {
             .tx                = tx_gpio,
-            .rx                = rx_gpio,
+            .rx                = eff_rx,
             .quanta_clk_out    = GPIO_NUM_NC,
             .bus_off_indicator = GPIO_NUM_NC,
         },
         .bit_timing = {
-            .bitrate = 500000,
+            .bitrate = eff_bitrate,
         },
         .tx_queue_depth = 16,
         .fail_retry_cnt = -1,
@@ -116,6 +129,12 @@ void can_bus_init(gpio_num_t tx_gpio, gpio_num_t rx_gpio,
 
     ESP_ERROR_CHECK(twai_new_node_onchip(&cfg, &s_node));
 
+#ifdef CONFIG_ROBOT_CAN_DIRECT_OD
+    gpio_ll_od_enable(&GPIO, tx_gpio);
+    gpio_input_enable(tx_gpio);
+    gpio_pullup_en(tx_gpio);
+#endif
+
     twai_event_callbacks_t cbs = {
         .on_rx_done      = on_rx_done,
         .on_tx_done      = on_tx_done,
@@ -124,10 +143,15 @@ void can_bus_init(gpio_num_t tx_gpio, gpio_num_t rx_gpio,
     ESP_ERROR_CHECK(twai_node_register_event_callbacks(s_node, &cbs, NULL));
     ESP_ERROR_CHECK(twai_node_enable(s_node));
 
-    ESP_LOGI(TAG, "TWAI enabled at 500 kbit/s (TX=%d, RX=%d, RX queue=%d%s)",
-             (int)tx_gpio, (int)rx_gpio, CAN_RX_QUEUE_LEN,
+    ESP_LOGI(TAG, "TWAI enabled at %lu kbit/s (TX=%d, RX=%d, RX queue=%d%s%s)",
+             (unsigned long)(eff_bitrate / 1000U), (int)tx_gpio, (int)eff_rx, CAN_RX_QUEUE_LEN,
 #ifdef CONFIG_ROBOT_CAN_SELF_TEST
-             ", SELF-TEST NO-ACK"
+             ", SELF-TEST NO-ACK",
+#else
+             "",
+#endif
+#ifdef CONFIG_ROBOT_CAN_DIRECT_OD
+             ", 2-WIRE OPEN-DRAIN"
 #else
              ""
 #endif

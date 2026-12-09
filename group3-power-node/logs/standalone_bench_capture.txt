@@ -1,0 +1,242 @@
+[17:01:58] === Group 3 Automated 2-ESP32 Standalone Bench Verification ===
+[17:01:58] >>> COM13 CMD: reset
+[17:01:58] MQTT [robot/power/status] online
+[17:01:58] MQTT [robot/mode] stopped
+[17:01:58] MQTT [robot/drive/status] online
+[17:01:58] MQTT [robot/lidar/status] online
+[17:01:58] MQTT [robot/remote/status] online
+[17:01:58] COM13: [CMD] Reset pose=(2000,1500,0), odom=ON, lidar=ON
+[17:01:59] MQTT [robot/power/telemetry] {"pack_mv":12080,"rail5_mv":5070,"state":"ok"}
+[17:01:59] COM13: [1039285 ms] [RX] POWER pack=12080 mV rail5=5070 mV state=0
+[17:01:59] 
+--- TEST 1: Baseline Online Statuses, POWER, ODOM ---
+[17:02:00] COM13: [1040285 ms] [RX] POWER pack=12080 mV rail5=5070 mV state=0
+[17:02:00] MQTT [robot/power/telemetry] {"pack_mv":12080,"rail5_mv":5070,"state":"ok"}
+[17:02:00] RESULT T1: PASS (power=online, drive=online, lidar=online, telem={"pack_mv":12080,"rail5_mv":5070,"state":"ok"})
+[17:02:00] 
+--- TEST 2: PWR-9 Remote Drive + Cutoff Timeout (n=10 trials) ---
+[17:02:00] >>> MQTT PUB robot/remote/cmd = manual
+[17:02:00] MQTT [robot/remote/cmd] manual
+[17:02:01] COM13: [1041285 ms] [RX] POWER pack=12080 mV rail5=5070 mV state=0
+[17:02:01] MQTT [robot/mode] manual
+[17:02:01] MQTT [robot/power/telemetry] {"pack_mv":12080,"rail5_mv":5070,"state":"ok"}
+[17:02:01] MQTT [robot/remote/drive] {"l": 200, "r": 200}
+[17:02:01] MQTT [robot/remote/drive] {"l": 200, "r": 200}
+[17:02:01] MQTT [robot/remote/drive] {"l": 200, "r": 200}
+[17:02:01] COM13: [1041594 ms] [RX] DRIVE_CMD mode=1 seq=110 l=200 r=200 mm/s
+[17:02:01] MQTT [robot/remote/drive] {"l": 200, "r": 200}
+[17:02:01] MQTT [robot/remote/drive] {"l": 200, "r": 200}
+[17:02:02] COM13: [1042194 ms] [RX] DRIVE_CMD mode=0 seq=111 l=0 r=0 mm/s
+[17:02:02]   Trial  1/10: mode=1 OK -> mode=0 in 457.2 ms
+[17:02:02] MQTT [robot/power/telemetry] {"pack_mv":12080,"rail5_mv":5070,"state":"ok"}
+[17:02:02] COM13: [1042285 ms] [RX] POWER pack=12080 mV rail5=5070 mV state=0
+[17:02:02] MQTT [robot/remote/drive] {"l": 200, "r": 200}
+[17:02:02] COM13: [1042594 ms] [RX] DRIVE_CMD mode=1 seq=112 l=200 r=200 mm/s
+[17:02:02] MQTT [robot/remote/drive] {"l": 200, "r": 200}
+[17:02:02] MQTT [robot/remote/drive] {"l": 200, "r": 200}
+[17:02:02] MQTT [robot/remote/drive] {"l": 200, "r": 200}
+[17:02:02] MQTT [robot/remote/drive] {"l": 200, "r": 200}
+[17:02:03] COM13: [1043194 ms] [RX] DRIVE_CMD mode=1 seq=112 l=200 r=200 mm/s
+[17:02:03] MQTT [robot/power/telemetry] {"pack_mv":12080,"rail5_mv":5070,"state":"ok"}
+[17:02:03] COM13: [1043285 ms] [RX] POWER pack=12080 mV rail5=5070 mV state=0
+[17:02:03] COM13: [1043394 ms] [RX] DRIVE_CMD mode=0 seq=113 l=0 r=0 mm/s
+[17:02:03]   Trial  2/10: mode=1 OK -> mode=0 in 447.5 ms
+[17:02:03] MQTT [robot/remote/drive] {"l": 200, "r": 200}
+[17:02:03] MQTT [robot/remote/drive] {"l": 200, "r": 200}
+[17:02:03] COM13: [1043894 ms] [RX] DRIVE_CMD mode=1 seq=114 l=200 r=200 mm/s
+[17:02:03] MQTT [robot/remote/drive] {"l": 200, "r": 200}
+[17:02:03] MQTT [robot/remote/drive] {"l": 200, "r": 200}
+[17:02:04] MQTT [robot/remote/drive] {"l": 200, "r": 200}
+[17:02:04] MQTT [robot/power/telemetry] {"pack_mv":12080,"rail5_mv":5070,"state":"ok"}
+[17:02:04] COM13: [1044285 ms] [RX] POWER pack=12080 mV rail5=5070 mV state=0
+[17:02:04] COM13: [1044494 ms] [RX] DRIVE_CMD mode=0 seq=115 l=0 r=0 mm/s
+[17:02:04]   Trial  3/10: mode=1 OK -> mode=0 in 347.4 ms
+[17:02:04] MQTT [robot/remote/drive] {"l": 200, "r": 200}
+[17:02:04] MQTT [robot/remote/drive] {"l": 200, "r": 200}
+[17:02:04] COM13: [1044994 ms] [RX] DRIVE_CMD mode=1 seq=116 l=200 r=200 mm/s
+[17:02:04] MQTT [robot/remote/drive] {"l": 200, "r": 200}
+[17:02:05] MQTT [robot/remote/drive] {"l": 200, "r": 200}
+[17:02:05] MQTT [robot/remote/drive] {"l": 200, "r": 200}
+[17:02:05] MQTT [robot/power/telemetry] {"pack_mv":12080,"rail5_mv":5070,"state":"ok"}
+[17:02:05] COM13: [1045285 ms] [RX] POWER pack=12080 mV rail5=5070 mV state=0
+[17:02:05] COM13: [1045594 ms] [RX] DRIVE_CMD mode=1 seq=116 l=200 r=200 mm/s
+[17:02:05] COM13: [1045694 ms] [RX] DRIVE_CMD mode=0 seq=117 l=0 r=0 mm/s
+[17:02:05]   Trial  4/10: mode=1 OK -> mode=0 in 446.9 ms
+[17:02:05] MQTT [robot/remote/drive] {"l": 200, "r": 200}
+[17:02:06] MQTT [robot/remote/drive] {"l": 200, "r": 200}
+[17:02:06] COM13: [1046194 ms] [RX] DRIVE_CMD mode=1 seq=118 l=200 r=200 mm/s
+[17:02:06] MQTT [robot/remote/drive] {"l": 200, "r": 200}
+[17:02:06] MQTT [robot/power/telemetry] {"pack_mv":12080,"rail5_mv":5070,"state":"ok"}
+[17:02:06] COM13: [1046285 ms] [RX] POWER pack=12080 mV rail5=5070 mV state=0
+[17:02:06] MQTT [robot/remote/drive] {"l": 200, "r": 200}
+[17:02:06] MQTT [robot/remote/drive] {"l": 200, "r": 200}
+[17:02:06] COM13: [1046794 ms] [RX] DRIVE_CMD mode=1 seq=118 l=200 r=200 mm/s
+[17:02:06] COM13: [1046894 ms] [RX] DRIVE_CMD mode=0 seq=119 l=0 r=0 mm/s
+[17:02:06]   Trial  5/10: mode=1 OK -> mode=0 in 446.7 ms
+[17:02:07] MQTT [robot/remote/drive] {"l": 200, "r": 200}
+[17:02:07] MQTT [robot/power/telemetry] {"pack_mv":12080,"rail5_mv":5070,"state":"ok"}
+[17:02:07] COM13: [1047285 ms] [RX] POWER pack=12080 mV rail5=5070 mV state=0
+[17:02:07] COM13: [1047294 ms] [RX] DRIVE_CMD mode=1 seq=120 l=200 r=200 mm/s
+[17:02:07] MQTT [robot/remote/drive] {"l": 200, "r": 200}
+[17:02:07] MQTT [robot/remote/drive] {"l": 200, "r": 200}
+[17:02:07] MQTT [robot/remote/drive] {"l": 200, "r": 200}
+[17:02:07] MQTT [robot/remote/drive] {"l": 200, "r": 200}
+[17:02:07] COM13: [1047794 ms] [RX] DRIVE_CMD mode=1 seq=120 l=200 r=200 mm/s
+[17:02:07] COM13: [1048094 ms] [RX] DRIVE_CMD mode=0 seq=121 l=0 r=0 mm/s
+[17:02:07]   Trial  6/10: mode=1 OK -> mode=0 in 447.7 ms
+[17:02:08] MQTT [robot/power/telemetry] {"pack_mv":12080,"rail5_mv":5070,"state":"ok"}
+[17:02:08] COM13: [1048285 ms] [RX] POWER pack=12080 mV rail5=5070 mV state=0
+[17:02:08] MQTT [robot/remote/drive] {"l": 200, "r": 200}
+[17:02:08] COM13: [1048494 ms] [RX] DRIVE_CMD mode=1 seq=122 l=200 r=200 mm/s
+[17:02:08] MQTT [robot/remote/drive] {"l": 200, "r": 200}
+[17:02:08] MQTT [robot/remote/drive] {"l": 200, "r": 200}
+[17:02:08] MQTT [robot/remote/drive] {"l": 200, "r": 200}
+[17:02:08] MQTT [robot/remote/drive] {"l": 200, "r": 200}
+[17:02:08] COM13: [1049093 ms] [RX] DRIVE_CMD mode=1 seq=122 l=200 r=200 mm/s
+[17:02:09] COM13: [1049194 ms] [RX] DRIVE_CMD mode=0 seq=123 l=0 r=0 mm/s
+[17:02:09]   Trial  7/10: mode=1 OK -> mode=0 in 345.1 ms
+[17:02:09] COM13: [1049285 ms] [RX] POWER pack=12080 mV rail5=5070 mV state=0
+[17:02:09] MQTT [robot/power/telemetry] {"pack_mv":12080,"rail5_mv":5070,"state":"ok"}
+[17:02:09] MQTT [robot/remote/drive] {"l": 200, "r": 200}
+[17:02:09] MQTT [robot/remote/drive] {"l": 200, "r": 200}
+[17:02:09] COM13: [1049694 ms] [RX] DRIVE_CMD mode=1 seq=124 l=200 r=200 mm/s
+[17:02:09] MQTT [robot/remote/drive] {"l": 200, "r": 200}
+[17:02:09] MQTT [robot/remote/drive] {"l": 200, "r": 200}
+[17:02:09] MQTT [robot/remote/drive] {"l": 200, "r": 200}
+[17:02:10] MQTT [robot/power/telemetry] {"pack_mv":12080,"rail5_mv":5070,"state":"ok"}
+[17:02:10] COM13: [1050285 ms] [RX] POWER pack=12080 mV rail5=5070 mV state=0
+[17:02:10] COM13: [1050294 ms] [RX] DRIVE_CMD mode=0 seq=125 l=0 r=0 mm/s
+[17:02:10]   Trial  8/10: mode=1 OK -> mode=0 in 347.8 ms
+[17:02:10] MQTT [robot/remote/drive] {"l": 200, "r": 200}
+[17:02:10] MQTT [robot/remote/drive] {"l": 200, "r": 200}
+[17:02:10] COM13: [1050794 ms] [RX] DRIVE_CMD mode=1 seq=126 l=200 r=200 mm/s
+[17:02:10] MQTT [robot/remote/drive] {"l": 200, "r": 200}
+[17:02:10] MQTT [robot/remote/drive] {"l": 200, "r": 200}
+[17:02:10] MQTT [robot/remote/drive] {"l": 200, "r": 200}
+[17:02:11] MQTT [robot/power/telemetry] {"pack_mv":12080,"rail5_mv":5070,"state":"ok"}
+[17:02:11] COM13: [1051285 ms] [RX] POWER pack=12080 mV rail5=5070 mV state=0
+[17:02:11] COM13: [1051394 ms] [RX] DRIVE_CMD mode=1 seq=126 l=200 r=200 mm/s
+[17:02:11] COM13: [1051493 ms] [RX] DRIVE_CMD mode=0 seq=127 l=0 r=0 mm/s
+[17:02:11]   Trial  9/10: mode=1 OK -> mode=0 in 446.8 ms
+[17:02:11] MQTT [robot/remote/drive] {"l": 200, "r": 200}
+[17:02:11] COM13: [1051894 ms] [RX] DRIVE_CMD mode=1 seq=128 l=200 r=200 mm/s
+[17:02:11] MQTT [robot/remote/drive] {"l": 200, "r": 200}
+[17:02:11] MQTT [robot/remote/drive] {"l": 200, "r": 200}
+[17:02:12] MQTT [robot/remote/drive] {"l": 200, "r": 200}
+[17:02:12] MQTT [robot/remote/drive] {"l": 200, "r": 200}
+[17:02:12] MQTT [robot/power/telemetry] {"pack_mv":12080,"rail5_mv":5070,"state":"ok"}
+[17:02:12] COM13: [1052285 ms] [RX] POWER pack=12080 mV rail5=5070 mV state=0
+[17:02:12] COM13: [1052493 ms] [RX] DRIVE_CMD mode=1 seq=128 l=200 r=200 mm/s
+[17:02:12] COM13: [1052693 ms] [RX] DRIVE_CMD mode=0 seq=129 l=0 r=0 mm/s
+[17:02:12]   Trial 10/10: mode=1 OK -> mode=0 in 446.7 ms
+[17:02:12] RESULT T2: PASS (n=10, mean=418.0 +- 49.2 ms, min=345.1, max=457.2 ms, limit <500 ms)
+[17:02:12] 
+--- TEST 2b: Remote STOP (reason=2) ---
+[17:02:12] >>> MQTT PUB robot/remote/cmd = stop
+[17:02:12] MQTT [robot/remote/cmd] stop
+[17:02:13] MQTT [robot/mode] stopped
+[17:02:13] COM13: [1053193 ms] [RX] *** STOP reason=2 ***
+[17:02:13] RESULT T2b: PASS (can_stop2=True, mode_stopped=True)
+[17:02:13] 
+--- TEST 3: Wall-Ahead Safety STOP (reason=4) ---
+[17:02:13] >>> MQTT PUB robot/remote/cmd = manual
+[17:02:13] COM7: W (1053470) robot_node: Sent CAN STOP reason=2
+[17:02:13] MQTT [robot/remote/cmd] manual
+[17:02:13] MQTT [robot/power/telemetry] {"pack_mv":12080,"rail5_mv":5070,"state":"ok"}
+[17:02:13] COM13: [1053285 ms] [RX] POWER pack=12080 mV rail5=5070 mV state=0
+[17:02:13] MQTT [robot/mode] manual
+[17:02:13] >>> COM13 CMD: wall 200
+[17:02:13] COM13: [CMD] Forced front_mm = 200 mm
+[17:02:13] MQTT [robot/remote/drive] {"l": 200, "r": 200}
+[17:02:13] MQTT [robot/mode] stopped
+[17:02:13] COM13: [1053693 ms] [RX] *** STOP reason=4 ***
+[17:02:13] COM7: W (1053970) robot_node: Sent CAN STOP reason=4
+[17:02:13] MQTT [robot/remote/drive] {"l": 200, "r": 200}
+[17:02:13] MQTT [robot/remote/drive] {"l": 200, "r": 200}
+[17:02:13] MQTT [robot/remote/drive] {"l": 200, "r": 200}
+[17:02:13] >>> COM13 CMD: wall off
+[17:02:13] COM13: [CMD] Wall override cleared
+[17:02:14] MQTT [robot/power/telemetry] {"pack_mv":12080,"rail5_mv":5070,"state":"ok"}
+[17:02:14] COM13: [1054285 ms] [RX] POWER pack=12080 mV rail5=5070 mV state=0
+[17:02:14] RESULT T3: PASS (can_stop4=True, mode_stopped=True)
+[17:02:14] 
+--- TEST 4: PWR-11a Full 122-Frame Scan at Held Pose ---
+[17:02:14] >>> COM13 CMD: reset
+[17:02:14] COM13: [CMD] Reset pose=(2000,1500,0), odom=ON, lidar=ON
+[17:02:14] >>> MQTT PUB robot/remote/cmd = manual
+[17:02:14] MQTT [robot/remote/cmd] manual
+[17:02:14] MQTT [robot/mode] manual
+[17:02:14] MQTT [robot/remote/drive] {"l": 200, "r": 100}
+[17:02:14] MQTT [robot/remote/drive] {"l": 200, "r": 100}
+[17:02:14] COM13: [1054893 ms] [RX] DRIVE_CMD mode=1 seq=132 l=200 r=100 mm/s
+[17:02:14] MQTT [robot/remote/drive] {"l": 200, "r": 100}
+[17:02:14] MQTT [robot/remote/drive] {"l": 200, "r": 100}
+[17:02:15] MQTT [robot/remote/drive] {"l": 200, "r": 100}
+[17:02:15] MQTT [robot/power/telemetry] {"pack_mv":12080,"rail5_mv":5070,"state":"ok"}
+[17:02:15] COM13: [1055285 ms] [RX] POWER pack=12080 mV rail5=5070 mV state=0
+[17:02:15] COM13: [1055493 ms] [RX] DRIVE_CMD mode=1 seq=132 l=200 r=100 mm/s
+[17:02:15] COM13: [1055693 ms] [RX] DRIVE_CMD mode=0 seq=133 l=0 r=0 mm/s
+[17:02:16] >>> MQTT PUB robot/remote/cmd = scan
+[17:02:16] MQTT [robot/remote/cmd] scan
+[17:02:16] MQTT [robot/power/telemetry] {"pack_mv":12080,"rail5_mv":5070,"state":"ok"}
+[17:02:16] COM13: [1056285 ms] [RX] POWER pack=12080 mV rail5=5070 mV state=0
+[17:02:16] COM13: [1056295 ms] [RX] SCAN_CMD seq=6
+[17:02:16] COM7: I (1056570) robot_node: Sent CAN SCAN_CMD seq=6 (held pose x=2116 y=1475 h=-2546 cdeg)
+[17:02:16] COM13: [1056309 ms] [TX] SCAN seq=6 at (2116, 1475, -25.5 deg)
+[17:02:16] COM7: I (1056886) robot_node: Scan seq=6 complete (1920 bytes JSON queued)
+[17:02:16] MQTT [robot/lidar/scan] {"seq":6,"x":2116,"y":1475,"h":-25.46,"rpm":300.0,"d":[2086,2069,2053,2038,2024,2010,1998,1986,1975,1964,1954,1945,1937,... (1920 B)
+[17:02:16] RESULT T4: PASS (seq=6, bytes=1920, valid=360/360, room=4000x3000mm, pose=(2116,1475,-25.46), elapsed=476ms)
+[17:02:16] 
+--- TEST 5: PWR-11b Withheld Block 50 Dropped (not published) ---
+[17:02:16] >>> COM13 CMD: drop
+[17:02:16] COM13: [CMD] Next scan will withhold block 50 (PWR-11 incomplete scan test)
+[17:02:16] >>> MQTT PUB robot/remote/cmd = scan
+[17:02:16] MQTT [robot/remote/cmd] scan
+[17:02:16] COM7: I (1057371) robot_node: Sent CAN SCAN_CMD seq=7 (held pose x=2116 y=1475 h=-2546 cdeg)
+[17:02:16] COM13: [1057095 ms] [RX] SCAN_CMD seq=7
+[17:02:16] COM13: [1057109 ms] [TX] SCAN seq=7 at (2116, 1475, -25.5 deg) [WITHHOLDING 1 BLOCK]
+[17:02:17] COM13: [1057285 ms] [RX] POWER pack=12080 mV rail5=5070 mV state=0
+[17:02:17] MQTT [robot/power/telemetry] {"pack_mv":12080,"rail5_mv":5070,"state":"ok"}
+[17:02:18] MQTT [robot/power/telemetry] {"pack_mv":12080,"rail5_mv":5070,"state":"ok"}
+[17:02:18] COM13: [1058285 ms] [RX] POWER pack=12080 mV rail5=5070 mV state=0
+[17:02:18] COM7: W (1058970) robot_node: Dropped incomplete scan seq=7 (missing_blocks=1, end=1, room=1)
+[17:02:19] MQTT [robot/power/telemetry] {"pack_mv":12080,"rail5_mv":5070,"state":"ok"}
+[17:02:19] COM13: [1059284 ms] [RX] POWER pack=12080 mV rail5=5070 mV state=0
+[17:02:19] RESULT T5: PASS (withheld=True, node_dropped=True, mqtt_published=False)
+[17:02:19] 
+--- TEST 6: PWR-11c Lidar Silent -> Offline < 1 s ---
+[17:02:19] >>> COM13 CMD: lidar off
+[17:02:19] COM13: [CMD] LIDAR_STATUS stopped (robot_node should mark lidar offline < 1s)
+[17:02:19] COM7: I (1060270) robot_node: Lidar status -> offline
+[17:02:19] MQTT [robot/lidar/status] offline
+[17:02:19] >>> COM13 CMD: lidar on
+[17:02:19] COM13: [CMD] LIDAR_STATUS resumed
+[17:02:20] COM7: I (1060470) robot_node: Lidar status -> online
+[17:02:20] COM13: [1060284 ms] [RX] POWER pack=12080 mV rail5=5070 mV state=0
+[17:02:20] MQTT [robot/lidar/status] online
+[17:02:20] MQTT [robot/power/telemetry] {"pack_mv":12080,"rail5_mv":5070,"state":"ok"}
+[17:02:20] RESULT T6: PASS (offline_in=562.8 ms < 1000 ms, recovered=True)
+[17:02:20] 
+--- TEST 7: PWR-11d Drive Silent -> Offline < 1 s + STOP reason=5 ---
+[17:02:20] >>> COM13 CMD: odom off
+[17:02:20] COM13: [CMD] ODOM stopped (robot_node should mark drive offline < 1s & STOP 5)
+[17:02:20] MQTT [robot/mode] stopped
+[17:02:20] MQTT [robot/drive/status] offline
+[17:02:20] COM13: [1060892 ms] [RX] *** STOP reason=5 ***
+[17:02:20] COM7: W (1061170) robot_node: Sent CAN STOP reason=5
+[17:02:20] >>> COM13 CMD: odom on
+[17:02:20] COM7: I (1061171) robot_node: Drive status -> offline
+[17:02:20] COM13: [CMD] ODOM resumed
+[17:02:20] MQTT [robot/drive/status] online
+[17:02:20] >>> COM13 CMD: reset
+[17:02:20] RESULT T7: PASS (offline_in=514.0 ms < 1000 ms, stop5=True, mode_stopped=True, recovered=True)
+[17:02:20] 
+=== SUMMARY ===
+[17:02:20]   T1_baseline           : PASS (power=online, drive=online, lidar=online, telem={"pack_mv":12080,"rail5_mv":5070,"state":"ok"})
+[17:02:20]   T2_pwr9_cutoff        : PASS (n=10, mean=418.0 +- 49.2 ms, min=345.1, max=457.2 ms, limit <500 ms)
+[17:02:20]   T2b_remote_stop       : PASS (can_stop2=True, mode_stopped=True)
+[17:02:20]   T3_wall_stop4         : PASS (can_stop4=True, mode_stopped=True)
+[17:02:20]   T4_pwr11_full_scan    : PASS (seq=6, bytes=1920, valid=360/360, room=4000x3000mm, pose=(2116,1475,-25.46), elapsed=476ms)
+[17:02:20]   T5_pwr11_drop_scan    : PASS (withheld=True, node_dropped=True, mqtt_published=False)
+[17:02:20]   T6_pwr11_lidar_off    : PASS (offline_in=562.8 ms < 1000 ms, recovered=True)
+[17:02:20]   T7_pwr11_odom_off     : PASS (offline_in=514.0 ms < 1000 ms, stop5=True, mode_stopped=True, recovered=True)

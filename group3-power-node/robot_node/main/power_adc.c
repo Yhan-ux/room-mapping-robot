@@ -45,6 +45,7 @@ static bool IRAM_ATTR on_adc_timer_alarm(gptimer_handle_t timer,
     return woke == pdTRUE;
 }
 
+#ifndef CONFIG_ROBOT_BENCH_USB_NO_12V
 static float read_pin_mv(adc_channel_t ch)
 {
     int raw = 0;
@@ -58,6 +59,7 @@ static float read_pin_mv(adc_channel_t ch)
     }
     return 0.0f;
 }
+#endif
 
 /*
  * Task: power
@@ -69,8 +71,10 @@ static float read_pin_mv(adc_channel_t ch)
 static void power_task(void *arg)
 {
     (void)arg;
+#ifndef CONFIG_ROBOT_BENCH_USB_NO_12V
     const float pack_scale = 10000.0f / (float)CONFIG_ROBOT_PACK_DIV_RATIO_X10000;
     const float rail_scale = 10000.0f / (float)CONFIG_ROBOT_RAIL_DIV_RATIO_X10000;
+#endif
 
     uint32_t dec_out_count = 0;
 #ifdef CONFIG_ROBOT_DSP_CSV_LOG
@@ -84,8 +88,13 @@ static void power_task(void *arg)
             s_missed_ticks += (n - 1U);
         }
 
+#ifdef CONFIG_ROBOT_BENCH_USB_NO_12V
+        float pack_raw_mv = 12080.0f;
+        float rail_raw_mv = 5070.0f;
+#else
         float pack_raw_mv = read_pin_mv(PACK_ADC_CH) * pack_scale;
         float rail_raw_mv = read_pin_mv(RAIL_ADC_CH) * rail_scale;
+#endif
 
         bool produced = power_dsp_step(&s_dsp, pack_raw_mv, rail_raw_mv);
 
