@@ -45,10 +45,10 @@ generated files. Anything typed elsewhere in a generated file disappears at the 
 | shared `.settings/` files that CubeIDE needs to build | `.settings/com.st.stm32cube.ide.mcu.sfrview.prefs` (your own register view) |
 | small evidence: logs (`.txt`, `.csv`, `.jsonl`), plots (PNG) in `group2-lidar/logs/` | lidar captures over a few MB, videos (link them) |
 
-`drop-in/` holds the original copies of our six files that `CUBEMX_SETUP.md` section 4 copies in. The live code is in
+`drop-in/` holds the original copies of our six files that `docs/CUBEMX_SETUP.md` section 4 copies in. The live code is in
 `lidar_f446/Core/`. Change `drop-in/` only together with the guide.
 
-`CUBEMX_SETUP.md` and `lidar-bringup.html` describe the same steps. When one changes, change the other in the same PR.
+`docs/CUBEMX_SETUP.md` and `docs/lidar-bringup.html` describe the same steps. When one changes, change the other in the same PR.
 
 ## Before you open a PR
 
