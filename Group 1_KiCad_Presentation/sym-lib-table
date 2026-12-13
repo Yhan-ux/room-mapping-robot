@@ -1,0 +1,4 @@
+(sym_lib_table
+  (version 7)
+  (lib (name "group1")(type "KiCad")(uri "${KIPRJMOD}/group1.kicad_sym")(options "")(descr "Group 1 drive board: DevKitC, TB6612FNG carrier, JGB37-520, connectors"))
+)
